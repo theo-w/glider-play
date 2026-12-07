@@ -111,7 +111,9 @@ button.warn{background:var(--amber);border-color:#ffb077;color:#2a1206}
 .rate{display:flex;gap:7px;margin:8px 0 14px}
 .rate button{flex:1;padding:8px 0}
 #touch{position:fixed;left:14px;bottom:14px;display:none;gap:8px;pointer-events:auto;z-index:5}
-#touch button{width:56px;height:56px;font-size:15px}
+#touch button{width:56px;height:56px;font-size:15px;touch-action:none}
+#touch button.on{color:#e0752f;border-color:#e0752f}
+canvas#gl{touch-action:none}
 #panelToggle{display:none;margin-left:8px;font-size:10.5px;padding:3px 7px}
 @media (max-width:880px){
   #hud{top:10px;left:10px;font-size:11.5px;padding:7px 9px;min-width:150px}
@@ -206,7 +208,7 @@ button.warn{background:var(--amber);border-color:#ffb077;color:#2a1206}
     <li><b>连击满 <span id="fUnlock">8</span> 解锁飞翼套装</b>（翼面与航迹换色），跑完 <span id="fGates2">10</span> 道按 <b>E</b> 把剩余高度兑成积分；名次 D→S 和历史最佳记在这台设备上。</li>
   </ol></div>
   <button class="go" id="btnStart">开始飞翔</button>
-  <div class="meta">屏幕中心的圆点 = 你去的方向 · 青线连到下一个环 · 淡青管道 = 进近方向 · 淡青点 = 压坡后 2 秒的位置 · 穿窄缝有加分 · 擦环会告诉你偏出几米<br>键盘 W/S 俯仰 · A/D 滚转 · <b>空格 改平归零</b> · E 着陆模式（自动改平 · 仍可转向）· <b>F 开伞/收翼（形态档才有）</b> · R 重来 · 触屏用底部按钮或拖拽</div>
+  <div class="meta">屏幕中心的圆点 = 你去的方向 · 青线连到下一个环 · 淡青管道 = 进近方向 · 淡青点 = 压坡后 2 秒的位置 · 穿窄缝有加分 · 擦环会告诉你偏出几米<br>键盘 W/S 俯仰 · A/D 滚转 · <b>空格 改平归零</b> · E 着陆模式（自动改平 · 仍可转向）· <b>F 开伞/收翼（形态档才有）</b> · R 重来 · 触屏用底部按钮或拖拽 · 「倾」键开陀螺仪转向</div>
 </div></div>
 
 <div id="sendBar"><button id="btnSend">交回这一轮结果（CSV）</button>
@@ -220,7 +222,7 @@ button.warn{background:var(--amber);border-color:#ffb077;color:#2a1206}
 </div></div>
 
 <div id="touch">
-  <button data-k="a">◀</button><button data-k="w">▲</button><button data-k="s">▼</button><button data-k="d">▶</button><button data-k="level">改平</button><button data-k="f" id="btnMorph" style="display:none">开伞</button><button data-k="e">落地</button>
+  <button data-k="a">◀</button><button data-k="w">▲</button><button data-k="s">▼</button><button data-k="d">▶</button><button data-k="gyro" id="btnGyro">倾</button><button data-k="level">改平</button><button data-k="f" id="btnMorph" style="display:none">开伞</button><button data-k="e">落地</button>
 </div>
 
 <div id="modal"><div class="box">
@@ -1386,6 +1388,7 @@ function markInput(){ if(st.alive&&current&&current.firstInput==null) current.fi
 /* 空格 = 改平归零：清掉俯仰/滚转输入并取消着陆模式。
    新手最常见的卡点不是转不过去，而是想直飞却还挂在坡上——所以给一个明确的中立键。 */
 function levelOut(){ keys.w=keys.s=keys.a=keys.d=false; drag=null; flare=0; pitchCmd=0; rollCmd=0;
+  if(gyro.on) gyroRecentre();
   toast('改平 · 输入归零'); }
 /* F = 形态切换（收翼 ⇄ 开伞）。它是唯一一个"改变飞行性质"而不是"改变当前指令"的键：
    俯仰与滚转都在同一个形态里微调，开伞换的是可飞范围本身。
@@ -1583,10 +1586,56 @@ document.querySelectorAll('#touch button').forEach(b=>{
   b.addEventListener('pointerdown',e=>{ e.preventDefault();
     if(k==='e'){ const on=flare<=0; if(on){ keys.a=keys.d=false; }
       flare=on?9e9:0; toast(on?'着陆模式 · 拉杆进近（仍可转向 · 再按落地取消）':'取消着陆模式'); }
-    else if(k==='level'){ levelOut(); } else if(k==='f'){ morphToggle(); } else keys[k]=true; markInput(); });
+    else if(k==='level'){ levelOut(); } else if(k==='f'){ morphToggle(); }
+    else if(k==='gyro'){ gyroToggle(b); return; }
+    else keys[k]=true; markInput(); });
   b.addEventListener('pointerup',()=>{ keys[k]=false; });
+  /* WebView / 手势打断时浏览器可能只发 pointercancel、或干脆不把 pointerup 派发到按钮：
+     不补这条就会"松开后方向键卡住"（左转向一直转的 bug）。touchend/touchcancel 是
+     WebView 里更可靠的兜底通道；与 pointerup 重复清零是幂等的，无副作用。 */
+  b.addEventListener('pointercancel',()=>{ keys[k]=false; });
+  b.addEventListener('touchend',()=>{ keys[k]=false; });
+  b.addEventListener('touchcancel',()=>{ keys[k]=false; });
 });
+addEventListener('blur',()=>{ keys.w=keys.s=keys.a=keys.d=false; drag=null; });
+document.addEventListener('visibilitychange',()=>{ if(document.hidden){ keys.w=keys.s=keys.a=keys.d=false; drag=null; } });
 if(matchMedia('(pointer:coarse)').matches){ document.getElementById('touch').style.display='flex'; }
+/* 陀螺仪转向：可选开关、默认关，不影响现有操作与盲测口径。
+   开启那一刻的握持姿态记为中立；按"改平"或转屏会重新校准。
+   仅触屏设备有意义；iOS 需要在用户手势里申请授权。 */
+const gyro={on:false,used:false,roll:0,pitch:0,g0:0,b0:0,lastR:null,lastP:null};
+function gyroAxes(e){
+  const a=((screen.orientation&&screen.orientation.angle)||0)%360;
+  const b=e.beta||0, g=e.gamma||0;
+  if(a===0)  return {roll:g,  pitch:b};
+  if(a===180)return {roll:-g, pitch:-b};
+  if(a===90) return {roll:b,  pitch:-g};
+  return {roll:-b, pitch:g};
+}
+function gyroHandler(e){
+  if(!gyro.on) return;
+  if(e.beta==null&&e.gamma==null) return;
+  const ax=gyroAxes(e);
+  if(gyro.lastR==null){ gyro.g0=ax.roll; gyro.b0=ax.pitch; gyro.lastR=ax.roll; gyro.lastP=ax.pitch; return; }
+  gyro.lastR=ax.roll; gyro.lastP=ax.pitch;
+  const dz=v=>Math.abs(v)<3?0:Math.max(-1,Math.min(1,v/26));
+  const tr=dz(ax.roll-gyro.g0), tp=dz(ax.pitch-gyro.b0);
+  gyro.roll+=(tr-gyro.roll)*0.3; gyro.pitch+=(tp-gyro.pitch)*0.3;
+  gyro.used=true;
+}
+function gyroRecentre(){ if(gyro.lastR!=null){ gyro.g0=gyro.lastR; gyro.b0=gyro.lastP; gyro.roll=0; gyro.pitch=0; } }
+function gyroToggle(btn){
+  if(gyro.on){ gyro.on=false; btn.classList.remove('on'); toast('陀螺仪 关 · 回到触屏/按键'); return; }
+  const DOE=window.DeviceOrientationEvent;
+  if(!DOE){ toast('这台设备没有陀螺仪'); return; }
+  const attach=()=>{ gyro.on=true; gyro.lastR=null;
+    addEventListener('deviceorientation',gyroHandler);
+    btn.classList.add('on'); toast('陀螺仪 开 · 当前姿态记为中立 · 按改平可重校准'); };
+  if(typeof DOE.requestPermission==='function'){
+    DOE.requestPermission().then(r=>{ r==='granted'?attach():toast('陀螺仪未授权'); })
+      .catch(()=>toast('陀螺仪授权失败'));
+  } else attach();
+}
 function toast(t){ const el=document.getElementById('toast'); el.textContent=t; el.style.opacity=1;
   clearTimeout(toast._t); toast._t=setTimeout(()=>el.style.opacity=0,900); }
 
@@ -1618,7 +1667,7 @@ function newSession(){
   st.yaw=s0.yaw+rand(-0.13,0.13);   /* 出生态航向抖动不是因子；原来 ±12° 会把教学环甩出容差 */
   st.pos=[s0.x+rand(-18,18), s0.y+rand(-6,12), s0.z+rand(-18,18)];   /* 出生散布收敛：别把教学环甩出容差 */
   st.vel=[Math.sin(st.yaw)*V_TRIM, 0, Math.cos(st.yaw)*V_TRIM];
-  st.pitch=0; st.roll=0; st.att=0; st.rollS=0; st.pitchVel=0; st.score=0; st.ringHits=0;
+  st.pitch=0; st.roll=0; st.att=0; st.rollS=0; st.pitchVel=0; st.score=0; st.ringHits=0; gyro.used=false;
   st.thermalTime=0; st.thermalSeen=false; st.firstThermal=null; st.thermalEntries=0; st.wasInside=false;
   st.peak=0; st.sink=0; st.alive=true; st.brush=0; st.grazes=0; flare=0; st.flareAgl=0; st.commitArmed=0; aglBand=1e9;
   st.streak=0; st.streakMax=0; st.timeout=0; st.unlock=0; st.rank=''; st.clockWarn=0; st.clockFrozen=0;
@@ -1705,6 +1754,7 @@ function endSession(gentle, reason){
   current.slowHits=st.modeFeature? st.slowHits : 0;
   current.rank=st.tube? rankOf() : '';
   current.best=st.tube? saveBest() : null;
+  if(gyro.used && !/\|gyro$/.test(current.device||'')) current.device=(current.device||'')+'|gyro';
   sessions.push(current); save(); endTs=Date.now();
   const sb=document.getElementById('sendBar'); if(sb) sb.style.display='flex';
   document.getElementById('mTitle').textContent = gentle? '安全着陆 · 高度已兑现'
@@ -1871,6 +1921,7 @@ function frame(now){
          80m 以内才拉满，把速度带进窗口；玩家推杆可以更快，但空速会顶出窗口。 */
       pitchCmd = keys.s? 0.55 : (st.agl>80? 0.6 : 1);
       rollCmd  = keys.a? -1 : keys.d? 1 : 0; }
+    if(gyro.on){ if(flare<=0) pitchCmd=gyro.pitch; rollCmd=gyro.roll; }
     if(!drag){ /* 键盘控制时保持 */ }
     step(dt,t);
   }
