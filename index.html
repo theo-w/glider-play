@@ -1,0 +1,2420 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<link rel="icon" href="data:,">
+<title>御风 · 90 秒滑翔试玩</title>
+<style>
+:root{
+  --ink:#0d1b1f; --paper:#f4efe6; --amber:#e0752f; --teal:#1e6f78; --moss:#5d8a5a;
+  --line:#c9bda6; --dim:#6b6455;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0b1418;color:var(--paper);
+  font-family:"Songti SC","Noto Serif SC",Georgia,serif;overflow:hidden}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+.overlay{position:fixed;pointer-events:none;user-select:none}
+#hud{top:16px;left:16px;font-size:13px;line-height:1.5;letter-spacing:.02em;
+  background:linear-gradient(180deg,rgba(8,16,20,.72),rgba(8,16,20,.28));
+  border:1px solid rgba(244,239,230,.16);border-radius:10px;padding:10px 14px;min-width:186px}
+#hud b{font-weight:600;color:#ffd9a8}
+#hud .k{color:#a9b7ac;font-size:11px;text-transform:uppercase;letter-spacing:.12em}
+#hud .row{display:flex;justify-content:space-between;gap:12px}
+#guide{margin-top:6px;padding-top:6px;border-top:1px solid rgba(244,239,230,.14);
+  font-size:12px;color:#c9d4c8;letter-spacing:.04em;max-width:min(320px,58vw);line-height:1.5}
+@media (max-width:860px){#guide{font-size:11px}}
+.aim{position:absolute;height:3px;transform-origin:0 50%;pointer-events:none;border-radius:2px;
+  background:linear-gradient(to right,rgba(120,225,215,.12),rgba(120,225,215,.92));
+  box-shadow:0 0 8px rgba(120,225,215,.35)}
+.cross{position:absolute;width:9px;height:9px;border:1.5px solid rgba(244,239,230,.5);
+  border-radius:50%;transform:translate(-50%,-50%)}
+.path{position:absolute;width:6px;height:6px;border-radius:50%;transform:translate(-50%,-50%);
+  background:rgba(120,225,215,.75);box-shadow:0 0 6px rgba(120,225,215,.45)}
+#aim{display:flex;gap:10px;align-items:flex-start;margin-top:8px;transition:opacity .25s}
+#aim .col{display:flex;flex-direction:column;gap:4px}
+#aim .lab{font-size:9.5px;color:#a9b7ac;letter-spacing:.1em}
+#aim .h{position:relative;width:104px;height:8px;border-radius:5px;
+  background:rgba(244,239,230,.10);border:1px solid rgba(244,239,230,.16)}
+#aim .h::after{content:'';position:absolute;left:50%;top:-4px;width:1px;height:16px;
+  background:rgba(244,239,230,.42)}
+#aim .h i{position:absolute;top:-2px;left:50%;width:4px;height:12px;border-radius:2px;
+  transform:translateX(-50%);background:#ffc98a;transition:left .08s linear,background .2s}
+#aim .v{position:relative;width:8px;height:34px;border-radius:5px;
+  background:rgba(244,239,230,.10);border:1px solid rgba(244,239,230,.16)}
+#aim .v::after{content:'';position:absolute;top:50%;left:-4px;height:1px;width:16px;
+  background:rgba(244,239,230,.42)}
+#aim .v i{position:absolute;left:-2px;top:50%;width:12px;height:4px;border-radius:2px;
+  transform:translateY(-50%);background:#ffc98a;transition:top .08s linear,background .2s}
+@media (max-width:860px){#aim{gap:7px}#aim .h{width:76px}#aim .v{height:26px}}
+#landCue{position:fixed;left:50%;bottom:7vh;transform:translateX(-50%);pointer-events:none;z-index:6;
+  font-size:13px;letter-spacing:.08em;text-shadow:0 2px 10px #000;opacity:0;transition:opacity .25s;
+  border:1px solid rgba(159,232,196,.55);border-radius:12px;padding:6px 14px;background:rgba(12,26,24,.55);
+  white-space:nowrap}
+#marks{position:fixed;inset:0;pointer-events:none;z-index:5}
+.mk{position:absolute;transform:translate(-50%,-50%);min-width:30px;height:26px;padding:0 10px;border-radius:13px;
+  white-space:nowrap;border:2px solid rgba(255,178,96,.92);color:#ffe2bd;font-size:11px;line-height:22px;text-align:center;
+  background:rgba(24,34,38,.34);text-shadow:0 1px 2px #000}
+.mk.in{border-color:rgba(150,235,170,.95);color:#d8ffe4}
+.mk.tgt{border-color:rgba(120,225,215,.95);color:#dcf7f4}
+/* 风线层：空速的证据。收翼时密、开伞时稀，和翼迹一起构成"我变快了/变慢了"的两个屏幕证据。
+   只属于赛道档（竖管与横向闸门链同规则），不改物理也不改判定。 */
+#windlines{position:fixed;inset:0;pointer-events:none;z-index:3;opacity:0;transition:opacity .2s;
+  background:repeating-linear-gradient(102deg,rgba(255,255,255,.11) 0 1px,rgba(255,255,255,0) 1px 31px);
+  -webkit-mask-image:radial-gradient(ellipse at center,rgba(0,0,0,0) 34%,rgba(0,0,0,.9) 100%);
+  mask-image:radial-gradient(ellipse at center,rgba(0,0,0,0) 34%,rgba(0,0,0,.9) 100%);
+  animation:windflow .5s linear infinite}
+@keyframes windflow{from{background-position:0 0}to{background-position:0 54px}}
+/* 速度带：把"哪一段速度才有加分"画成一根带子。两个阈值（20.5 慢速线 / 22 冲刺线）
+   分别属于开伞与收翼，中间带没有加成 —— 不写出来玩家就只会把 F 当成另一个减速键。 */
+#spdBand{position:relative;width:134px;height:9px;margin:1px 0 7px;border-radius:5px;display:none;
+  background:linear-gradient(90deg,rgba(120,205,225,.55) 0%,rgba(120,205,225,.55) 52.5%,
+    rgba(244,239,230,.15) 52.5%,rgba(244,239,230,.15) 60%,rgba(255,186,116,.6) 60%,rgba(255,186,116,.6) 100%)}
+#spdBand i{position:absolute;top:-3px;left:50%;width:3px;height:15px;background:#fff;border-radius:2px;
+  box-shadow:0 0 8px rgba(255,255,255,.8)}
+#grnd{position:fixed;left:0;right:0;bottom:0;height:38vh;pointer-events:none;z-index:4;opacity:0;
+  transition:opacity .2s;background:linear-gradient(to top,rgba(226,74,48,.36),rgba(226,74,48,0) 78%)}
+#thermTint{position:fixed;inset:0;pointer-events:none;z-index:3;opacity:0;transition:opacity .3s;
+  background:radial-gradient(ellipse at center,rgba(150,235,170,0) 34%,rgba(150,235,170,.34) 100%)}
+#tension{position:fixed;inset:0;pointer-events:none;z-index:3;opacity:0;transition:opacity .12s;
+  background:radial-gradient(ellipse at center,rgba(200,60,40,0) 40%,rgba(196,52,30,.66) 100%)}
+#flash{position:fixed;inset:0;pointer-events:none;z-index:2;opacity:0;transition:opacity .1s;
+  background:radial-gradient(ellipse at center,rgba(255,232,190,.55) 0%,rgba(255,220,170,.12) 62%,rgba(255,220,170,0) 100%)}
+#grndTxt{position:fixed;left:50%;bottom:10vh;transform:translateX(-50%);pointer-events:none;z-index:6;
+  font-size:12.5px;letter-spacing:.18em;color:#ffe1bd;text-shadow:0 2px 10px #000;opacity:0;transition:opacity .2s}
+#bar{position:fixed;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.12)}
+#barfill{height:100%;width:0%;background:var(--amber)}
+#panel{position:fixed;top:16px;right:16px;width:300px;pointer-events:auto;
+  background:rgba(9,18,22,.86);border:1px solid rgba(244,239,230,.16);border-radius:12px;
+  padding:14px 16px;font-size:12.5px;max-height:calc(100vh - 32px);overflow:auto}
+#panel h1{font-size:14px;margin:0 0 6px;letter-spacing:.06em;color:#ffd9a8;font-weight:600}
+#panel p{margin:6px 0;color:#a9b7ac;font-size:11.5px;line-height:1.55}
+.grp{border-top:1px solid rgba(244,239,230,.12);padding-top:9px;margin-top:9px}
+.grp>span{display:block;color:#e3b58c;font-size:11px;letter-spacing:.1em;margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+button{font:inherit;font-size:11.5px;color:var(--paper);background:rgba(244,239,230,.08);
+  border:1px solid rgba(244,239,230,.22);border-radius:7px;padding:5px 9px;cursor:pointer}
+button:hover{background:rgba(244,239,230,.18)}
+button.on{background:var(--teal);border-color:#57b7c0;color:#fff}
+button.warn{background:var(--amber);border-color:#ffb077;color:#2a1206}
+#stats{font-size:11.5px;line-height:1.7}
+#stats .arm{display:flex;justify-content:space-between;border-bottom:1px dotted rgba(244,239,230,.14);padding:3px 0}
+#verdict{margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(30,111,120,.22);
+  border:1px solid rgba(87,183,192,.4);line-height:1.6}
+#keys{color:#8e9b91;font-size:11px;line-height:1.7}
+#modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+  background:rgba(6,12,15,.78);pointer-events:auto;z-index:9}
+#modal .box{width:min(420px,86vw);background:#101f24;border:1px solid rgba(244,239,230,.2);
+  border-radius:14px;padding:20px 22px}
+#modal h2{margin:0 0 10px;font-size:16px;color:#ffd9a8}
+#modal .num{font-size:12.5px;color:#a9b7ac;line-height:1.8;margin-bottom:10px}
+.rate{display:flex;gap:7px;margin:8px 0 14px}
+.rate button{flex:1;padding:8px 0}
+#touch{position:fixed;left:14px;bottom:14px;display:none;gap:8px;pointer-events:auto;z-index:5}
+#touch button{width:56px;height:56px;font-size:15px}
+#panelToggle{display:none;margin-left:8px;font-size:10.5px;padding:3px 7px}
+@media (max-width:880px){
+  #hud{top:10px;left:10px;font-size:11.5px;padding:7px 9px;min-width:150px}
+  #panel{top:auto;left:8px;right:8px;bottom:84px;width:auto;max-height:38vh;padding:10px 12px;font-size:12px}
+  #panel.min > *:not(.keep){display:none}
+  #panelToggle{display:inline-block}
+}
+#toast{position:fixed;left:50%;top:64%;transform:translateX(-50%);font-size:20px;color:#ffe6c2;
+  text-shadow:0 2px 12px rgba(0,0,0,.7);opacity:0;transition:opacity .3s}
+#stall{position:fixed;left:50%;top:34%;transform:translateX(-50%);font-size:15px;color:#ff7d5c;
+  letter-spacing:.2em;opacity:0}
+@media (max-width:860px){#panel{width:210px;font-size:11px}#hud{font-size:11px}}
+#intro{position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+  background:rgba(6,12,15,.86);pointer-events:auto;z-index:12}
+#intro .box{width:min(470px,88vw);background:#101f24;border:1px solid rgba(244,239,230,.2);
+  border-radius:16px;padding:20px 24px;max-height:88vh;overflow:auto}
+#intro h2{margin:0 0 6px;font-size:19px;color:#ffd9a8;letter-spacing:.1em}
+#intro .sub{color:#8e9b91;font-size:11.5px;letter-spacing:.06em;margin:0 0 10px}
+#intro ol{margin:8px 0 14px;padding-left:20px;color:#c7cfc6;font-size:13px;line-height:1.85}
+#intro .go{padding:10px 20px;background:var(--amber);border-color:#ffb077;color:#2a1206;font-size:14px}
+#intro .meta{color:#8e9b91;font-size:11px;line-height:1.6;margin-top:12px}
+#dbar{position:fixed;right:12px;bottom:12px;display:none;gap:8px;z-index:8;pointer-events:auto;
+  align-items:center;font-size:11px;color:#8e9b91}
+#sendBar{position:fixed;left:12px;bottom:12px;display:none;gap:10px;z-index:8;pointer-events:auto;
+  align-items:center;font-size:11px;color:#8e9b91}
+@media (max-width:880px){#sendBar{bottom:78px}}
+#surveyModal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+  background:rgba(6,12,15,.82);pointer-events:auto;z-index:11}
+#surveyModal .box{width:min(460px,88vw);background:#101f24;border:1px solid rgba(244,239,230,.2);
+  border-radius:14px;padding:18px 22px;max-height:88vh;overflow:auto}
+#surveyModal h2{margin:0 0 8px;font-size:16px;color:#ffd9a8}
+#surveyModal .q{font-size:12px;color:#e3b58c;margin:12px 0 6px}
+#surveyModal .chips button{font-size:11px;padding:5px 8px}
+#surveyModal .chips button.on{background:var(--teal);border-color:#57b7c0;color:#fff}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div class="overlay" id="hud">
+  <div class="k">飞行状态</div>
+  <div class="row"><span>高度 AGL</span><b><span id="hAlt">0</span> m</b></div>
+  <div class="row"><span>空速</span><b><span id="hSpd">0</span> m/s</b></div>
+  <div class="row"><span id="hSinkLabel">下降率</span><b><span id="hSink">0</span> m/s</b></div>
+  <div class="row"><span>升阻比</span><b><span id="hLD">0</span></b></div>
+  <div class="row"><span>积分</span><b><span id="hScore">0</span></b></div>
+  <div class="row"><span>航线</span><b id="hRoute">—</b></div>
+  <div class="row" id="clockRow" style="display:none"><span>赛道倒计时</span><b id="hClock">—</b></div>
+  <div class="row" id="morphRow" style="display:none"><span>形态</span><b id="hMorph">—</b></div>
+  <div id="spdBand"><i id="spdNeedle"></i></div>
+  <div class="row" id="bandRow" style="display:none"><span>速度带</span><b id="hBand">—</b></div>
+  <div class="row"><span>下一个目标</span><b id="hTarget">—</b></div>
+  <div id="guide">跟着亮青色的环飞</div>
+  <div id="aim">
+    <div class="col"><div class="lab">航向 A/D</div><div class="h"><i id="aimH"></i></div></div>
+    <div class="col"><div class="lab">高度 W/S</div><div class="v"><i id="aimV"></i></div></div>
+  </div>
+  <div class="row"><span>会话</span><b><span id="hTime">0</span>s</b></div>
+  <div class="row" id="landRow" style="display:none"><span>落地窗口</span><b id="hLand">—</b></div>
+  <div class="row" id="armRow" style="display:none"><span>实验组</span><b id="hArm">—</b></div>
+  <div class="row" id="thermRow" style="display:none"><span>上升气流</span><b id="hTherm">—</b></div>
+  <div class="row" id="viewRow" style="display:none"><span>视角</span><b id="hView">第三人称</b></div>
+</div>
+<div id="marks"></div>
+<div id="bar"><div id="barfill"></div></div>
+<div class="overlay" id="toast"></div>
+<div class="overlay" id="stall">失速 STALL</div>
+<div id="thermTint"></div>
+<div id="flash"></div><div id="tension"></div>
+<div id="grnd"></div><div id="grndTxt">近地 · 拉杆 E 兑现高度</div>
+<div id="windlines"></div>
+<div id="landCue">按 E 兑现高度</div>
+
+<div id="intro"><div class="box">
+  <h2 id="introTitle">御风</h2>
+  <div class="sub" id="introSub">一局约 60–120 秒（高度花完就结束）· 一次下落，一次选择</div>
+  <div id="introFree"><ol>
+    <li><b>下一步由系统给</b>：屏幕上只有一个亮青色的环，那就是要穿的目标。左上角写着它是<b>第几个环</b>、还有多远、要往哪压坡、要爬还是要降；穿过去就得分，航线自动往前续。</li>
+    <li><b>环是立在你航线上的门</b>：环口正对进近方向，那条淡青的管道就是进近方向。正面看到圆口 = 你对上了；看到一条侧棱 = 偏了。按 HUD 的两条<b>对准条</b>操作：<b>航向条偏左压 A、偏右压 D</b>；<b>高度条在上拉 W、在下推 S</b>。压坡时那串淡青的点是你 2 秒后会经过的位置。</li>
+    <li><b>高度就是资源，也是分数</b>：你一直在下落（约 2 m/s）。<b>橙色的柱子</b>是上升气流，进去带坡度盘旋能回填高度。剩 130m 起出现<b>落地提示</b>：按 <b>E</b> 进入着陆模式（自动改平并持续拉杆，<b>A/D 仍可转向</b>，再按 E 取消），窗口变绿就把剩余高度兑成积分；硬着陆高度作废。<b>70m 以上兑现递减</b>——高度多时先穿环，不多了再落地。</li>
+  </ol></div>
+  <div id="introTube" style="display:none"><ol>
+    <li><b>这是一根竖管</b>：塔列围成管道，墙上开着 <b><span id="tGates">10</span> 个洞</b>，沿螺旋一路往下排。屏幕上<b>亮青色的那个洞</b>就是下一个目标，左上角写着它是<b>第几口</b>、还有多远、要往哪压坡、要爬还是要降。<b>洞就是分</b>：穿过去得分，擦着洞边会告诉你偏出几米。</li>
+    <li><b>加速、滑翔、减速是三拍</b>：推杆 <b>S</b> 俯冲抢时间——更快更陡，下一口更早到；拉杆 <b>W</b> 减速对正——更准，但倒计时追得更紧；中间是滑翔。<b>窄口一路收窄</b>：第 <span id="tNarrowIdx">4、7、10</span> 口是窄口，直径 <span id="tNarrow">44 → 38 → 32m</span>（常规口 <span id="tRing">52m</span>），最后一口是收口。</li>
+    <li><b>时间在倒数，穿一口续 <span id="tBonus">5.8</span> 秒</b>：开局 <span id="tClock">17</span> 秒，数字一直在往下掉；穿一口才续回来，错过一口不但没有续时还会<b>断连击</b>。连击有倍率，<b>连击满 <span id="tUnlock">8</span> 解锁飞翼套装</b>（翼面与航迹换色）。跑完 <span id="tGates2">10</span> 口按 <b>E</b> 把剩余高度兑成积分；名次 D→S 和历史最佳记在这台设备上。</li>
+    <li id="tMode" style="display:none"><b>按 F 在空中换形态</b>：<b>收翼</b>=俯冲抢时间（约 <span id="tVtuck">25.5</span> m/s、陡、转弯大）；<b>开伞</b>=对正换高度（约 <span id="tVcan">17.4</span> m/s、浅、转得紧，伞面在身后张开、翼迹转冷青）。开伞那一刻会把速度换成一次抬升：<b>窄口要慢才吃得到 <span id="tSlowX">1.8</span>×（<span id="tSlow">20.5</span> m/s 以内穿过才算）</b>。晚了穿不进，早了时间不够 —— 这一换就是这一局的玩法。</li>
+  </ol></div>
+  <div id="introFlow" style="display:none"><ol>
+    <li><b>这是一条横穿的闸门线</b>：<span id="fGates">10</span> 道闸门排成一条缓降的线（坡度约 <span id="fGrad">5.3</span>°），闸门之间一会儿远（<span id="fLong">150</span>m）、一会儿近（<span id="fShort">110</span>m），近的那一段还要拐一个弯。屏幕上<b>亮青色的那个洞</b>就是下一个目标，左上角写着它是<b>第几道</b>、还有多远、要往哪压坡。</li>
+    <li><b>宽口要冲，窄口要对正</b>：宽口（直径 <span id="fRing">60</span>m）接在长段后面 —— 空速 <b><span id="fFastMin">22</span> m/s 以上</b>穿过才有 <span id="fFastX">1.7</span>×；窄口（直径 <span id="fNarrow">22–26</span>m）在拐弯的顶点 —— <b><span id="fSlow">20.5</span> m/s 以内</b>穿过才有 <span id="fSlowX">1.8</span>×，而且那么小的口要转得进去。<b>中间速度两边都没有加成</b>（HUD 的速度带会告诉你现在踩在哪一段）。</li>
+    <li id="fMode" style="display:none"><b>按 F 在空中换形态</b>：<b>收翼</b>=翼面收成一根针，配平约 <span id="fVtuck">25.5</span> m/s（冲长段、抢时间、转弯大）；<b>开伞</b>=伞翼在头顶张开，配平约 <span id="fVcan">17.4</span> m/s（对正窄口、转得紧，开伞那一刻把俯冲攒的速度换成一次抬升）。<b>时间在倒数</b>：开局 <span id="fClock">15</span> 秒，穿一道续 <span id="fBonus">5.4</span> 秒，<b>宽口冲刺那一下多续 <span id="fFastTime">2.6</span> 秒</b> —— 一直开伞会把表耗空，一直收翼能跑完但拿不到窄口那一份 ×1.8。</li>
+    <li><b>连击满 <span id="fUnlock">8</span> 解锁飞翼套装</b>（翼面与航迹换色），跑完 <span id="fGates2">10</span> 道按 <b>E</b> 把剩余高度兑成积分；名次 D→S 和历史最佳记在这台设备上。</li>
+  </ol></div>
+  <button class="go" id="btnStart">开始飞翔</button>
+  <div class="meta">屏幕中心的圆点 = 你去的方向 · 青线连到下一个环 · 淡青管道 = 进近方向 · 淡青点 = 压坡后 2 秒的位置 · 穿窄缝有加分 · 擦环会告诉你偏出几米<br>键盘 W/S 俯仰 · A/D 滚转 · <b>空格 改平归零</b> · E 着陆模式（自动改平 · 仍可转向）· <b>F 开伞/收翼（形态档才有）</b> · R 重来 · 触屏用底部按钮或拖拽</div>
+</div></div>
+
+<div id="sendBar"><button id="btnSend">交回这一轮结果（CSV）</button>
+  <span>记录只存在这台设备的浏览器里，导出后发给我就行</span></div>
+<div id="dbar"><button id="btnCsv">导出 CSV</button><button id="btnClear">清空</button><span id="dArm">组别 隐藏</span></div>
+
+<div id="surveyModal"><div class="box">
+  <h2>最后一问</h2>
+  <div id="surveyBody"></div>
+  <div class="chips" style="margin-top:12px"><button id="btnSurveyOk">提交并结束</button><button id="btnSurveySkip">跳过</button></div>
+</div></div>
+
+<div id="touch">
+  <button data-k="a">◀</button><button data-k="w">▲</button><button data-k="s">▼</button><button data-k="d">▶</button><button data-k="level">改平</button><button data-k="f" id="btnMorph" style="display:none">开伞</button><button data-k="e">落地</button>
+</div>
+
+<div id="modal"><div class="box">
+  <h2 id="mTitle">坠地</h2>
+  <div class="num" id="mNum"></div>
+  <div style="font-size:12px;color:#e3b58c">给这一把的飞翔感打分（1–5）</div>
+  <div class="rate" id="rate"></div>
+  <div class="chips"><button id="btnAgain">再来一次（Enter）</button><button id="btnStop">本轮到此</button></div>
+</div></div>
+
+<script>
+/* ============================================================
+   0. 实验设计：一次一个因子，会话随机分组
+   ============================================================ */
+const VARS = {
+  latency: { label:'飞控响应延迟', levels:[
+    {code:'L1', tau:0.08, note:'80ms 即时'},
+    {code:'L2', tau:0.14, note:'140ms 标准'},
+    {code:'L3', tau:0.22, note:'220ms 迟钝'} ] },
+  glide:   { label:'升阻比 L/D', levels:[
+    {code:'G5', ld:5.0,  note:'差 · 像降落伞'},
+    {code:'G9', ld:9.0,  note:'真实滑翔翼'},
+    {code:'G14',ld:14.0, note:'滑翔机 · 长距离'} ] },
+  thermal: { label:'上升气流密度', levels:[
+    {code:'T0', n:0,  note:'无气流（对照）'},
+    {code:'T1', n:26, note:'密集气流（处理）'} ] },
+  course:  { label:'赛道化任务（竖管）', levels:[
+    {code:'C0', tube:0, note:'自由航线（对照）'},
+    {code:'C1', tube:1, note:'塔内竖管 · 10 口螺旋 · 倒计时续时 · 连击套装（处理）'} ] },
+  mode:    { label:'空中形态切换（飞翼装 ⇄ 滑翔伞）', levels:[
+    {code:'M0', tube:1, mode:0, note:'竖管赛道 · 全程一个形态（对照 = C1 同款几何与时限）'},
+    {code:'M1', tube:1, mode:1, note:'收翼俯冲攒速度 ⇄ 开伞对正换高度 · F 键切换 · 窄口慢速穿过才有额外加分（处理）'},
+    {code:'M2', flow:1, mode:0, note:'横向闸门链 · 单一形态（对照 · 与 M3 同一条几何与时限）'},
+    {code:'M3', flow:1, mode:1, note:'横向闸门链 · 宽口收翼冲 ×1.7 ⇄ 窄口开伞对正 ×1.8（处理）'} ] },
+  flow:    { label:'赛道几何（竖管 ⇄ 横向闸门链）', levels:[
+    {code:'F0', tube:1, mode:1, note:'竖管赛道（对照几何 = M1 同款，形态开）'},
+    {code:'F1', flow:1, mode:1, note:'横向闸门链 · 长段宽口 + 短段窄口（处理几何 · 形态开）'} ] },
+  terrain: { label:'地面视流', levels:[
+    {code:'R0', amp:16, ridge:4,  note:'平原（弱视流）'},
+    {code:'R1', amp:250, ridge:210, note:'山地（强视流）'} ] },
+  view:    { label:'视角（相机）', levels:[
+    {code:'V0', cam:'tp',   note:'第三人称（对照）'},
+    {code:'V1', cam:'fp',   note:'第一人称 · 纯天空'},
+    {code:'V2', cam:'wing', note:'第一人称 · 带翼尖（推荐）'} ] }
+};
+/* 视角：第三人称 / 第一人称（保留滚转 = 压坡感）；?cam= 强制档位，只用于演示与录屏 */
+const CAMQ=new URLSearchParams(location.search).get('cam');
+let CAMOVERRIDE=(CAMQ==='tp'||CAMQ==='fp'||CAMQ==='wing')?CAMQ:null;
+const CAM_NAME={tp:'第三人称', fp:'第一人称·纯天空', wing:'第一人称·带翼尖'};
+let CAM_TUNABLE=true;
+const PARAMS=new URLSearchParams(location.search);
+let activeVar = PARAMS.get('var') || 'flow';
+if(!VARS[activeVar]) activeVar='flow';
+const LVLQ=PARAMS.get('level');
+const LVLIDX=LVLQ?VARS[activeVar].levels.findIndex(l=>l.code===LVLQ):-1;
+let levelFilter=LVLIDX>=0?LVLIDX:null;    // null = 盲测随机分组（玩家不知道自己在哪一档）
+/* ADR 0012：默认因子换成闸门链、默认档位固定成 F1（形态开）。
+   上一轮把形态藏在 ?var=mode 后面再加盲测抽签 ⇒ 真人打开投放版连 F 键都看不见
+   （"试玩并没有什么改变"就是这个 delivery bug）。玩性迭代阶段先保证人人玩得到；
+   归因轮次必须显式带 ?var=flow&level=F0 或 ?var=mode&level=M2，不能靠默认值。 */
+if(activeVar==='flow' && LVLIDX<0) levelFilter=1;
+const DEBUG=PARAMS.get('debug')==='1';
+const CAMQ2=PARAMS.get('view')||PARAMS.get('cam');
+if(CAMQ2==='tp'||CAMQ2==='fp'||CAMQ2==='wing') CAMOVERRIDE=CAMQ2;   /* 强制视角，不参与随机分组 */
+CAM_TUNABLE=DEBUG;   /* 只有 ?debug=1 才能按 C 换视角 */
+let PID=PARAMS.get('p');
+if(!PID){ let s=''; try{ s=sessionStorage.getItem('glider_pid')||''; }catch(_){}
+  if(!s){ s='dev'+Math.random().toString(36).slice(2,7); try{ sessionStorage.setItem('glider_pid',s); }catch(_){} }
+  PID=s; }
+const DEVICE=(matchMedia('(pointer:coarse)').matches?'touch|':'desktop|')+innerWidth+'x'+innerHeight+
+  '|dpr'+(devicePixelRatio||1);
+/* ?assist=1：系统代劳转向（玩家只管高度与着陆）。这是下一轮的候选档，不是本轮因子，
+   投放链接不带这个参数，因此不会污染盲测分组。 */
+const ASSIST=DEBUG && PARAMS.get('assist')==='1';   /* 代劳转向只在 ?debug=1 下生效 */
+
+/* 未参与实验的变量固定在对照值：延迟 140ms、升阻比 9、无气流、山地地形 */
+const DEFAULTS = { tau:0.14, ld:9.0, nThermal:0, amp:250, ridge:210, cam:'tp' };
+
+/* ============================================================
+   1. 地形（值噪声 fbm，种子固定 => 可复现）
+   ============================================================ */
+const WORLD = 3600, SEG = 150, seed = 20261202;
+function hash2(i,j){
+  let n = (i*374761393 + j*668265263 + seed*1013904223)|0;
+  n = Math.imul(n ^ (n>>>13), 1274126177); n = n ^ (n>>>16);
+  return (n>>>0)/4294967295;
+}
+function vnoise(x,y){
+  const ix=Math.floor(x), iy=Math.floor(y), fx=x-ix, fy=y-iy;
+  const sx=fx*fx*(3-2*fx), sy=fy*fy*(3-2*fy);
+  const a=hash2(ix,iy), b=hash2(ix+1,iy), c=hash2(ix,iy+1), d=hash2(ix+1,iy+1);
+  return a+(b-a)*sx + (c-a)*sy + (a-b-c+d)*sx*sy;
+}
+function fbm(x,y,oct){ let s=0,a=0.5,f=1,n=0; for(let i=0;i<oct;i++){ s+=a*vnoise(x*f,y*f); n+=a; a*=0.5; f*=2.03; } return s/n; }
+let AMP = DEFAULTS.amp, RIDGE = DEFAULTS.ridge;
+function terrainH(x,z){
+  const s=0.0013;
+  const base = fbm(x*s, z*s, 5)*AMP;
+  const ridge = Math.pow(fbm(x*s*2.6+13.1, z*s*2.6-7.7, 3), 2.2)*RIDGE;
+  return base + ridge - RIDGE*0.25;
+}
+function terrainNormal(x,z){
+  const e=3;
+  const dx=terrainH(x+e,z)-terrainH(x-e,z), dz=terrainH(x,z+e)-terrainH(x,z-e);
+  const nx=-dx/(2*e), nz=-dz/(2*e), ny=1;
+  const l=Math.hypot(nx,ny,nz); return [nx/l,ny/l,nz/l];
+}
+
+/* ============================================================
+   2. WebGL2 渲染
+   ============================================================ */
+const canvas = document.getElementById('gl');
+const gl = canvas.getContext('webgl2', {antialias:true, alpha:false});
+if(!gl){ document.body.innerHTML='<p style="padding:40px;font-size:18px">需要支持 WebGL2 的浏览器</p>'; throw new Error('no webgl2'); }
+
+function compile(vsSrc, fsSrc){
+  const p = gl.createProgram();
+  for(const [type,src] of [[gl.VERTEX_SHADER,vsSrc],[gl.FRAGMENT_SHADER,fsSrc]]){
+    const sh = gl.createShader(type); gl.shaderSource(sh,src); gl.compileShader(sh);
+    if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+    gl.attachShader(p,sh);
+  }
+  gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  return p;
+}
+const RMAX_SCALE=1;
+const TERRAIN_VS = `#version 300 es
+in vec3 aPos; in vec3 aNrm; in vec3 aCol;
+uniform mat4 uProj, uView;
+out vec3 vNrm, vCol, vWorld; out float vDepth;
+void main(){
+  vec4 world = vec4(aPos,1.0);
+  vec4 vp = uView*world;
+  vDepth = -vp.z; vNrm = aNrm; vCol = aCol; vWorld = aPos;
+  gl_Position = uProj*vp;
+}`;
+const TERRAIN_FS = `#version 300 es
+precision highp float;
+in vec3 vNrm, vCol, vWorld; in float vDepth;
+uniform vec3 uLight, uFog; uniform float uFogK; uniform vec3 uCam;
+out vec4 frag;
+void main(){
+  float d = max(dot(normalize(vNrm), normalize(uLight)), 0.0);
+  vec3 c = vCol*(0.34+0.80*d);
+  float f = 1.0-exp(-uFogK*max(vDepth,0.0));
+  c = mix(c, uFog, clamp(f,0.0,1.0));
+  float band = step(0.5, fract(vWorld.x*0.0013+vWorld.z*0.0013))*0.04;
+  c += band;
+  frag = vec4(c,1.0);
+}`;
+const PROP_VS = `#version 300 es
+in vec3 aPos; in vec3 aNrm;
+uniform mat4 uProj, uView, uModel;
+out vec3 vNrm, vWorld; out float vDepth;
+void main(){
+  vec4 world = uModel*vec4(aPos,1.0);
+  vec4 vp = uView*world;
+  vDepth=-vp.z; vNrm = mat3(uModel)*aNrm; vWorld=world.xyz;
+  gl_Position = uProj*vp;
+}`;
+const PROP_FS = `#version 300 es
+precision highp float;
+in vec3 vNrm, vWorld; in float vDepth;
+uniform vec3 uLight, uFog, uColor; uniform float uFogK, uAlpha;
+out vec4 frag;
+void main(){
+  float d = max(dot(normalize(vNrm), normalize(uLight)), 0.0);
+  vec3 c = uColor*(0.45+0.75*d);
+  float f = 1.0-exp(-uFogK*max(vDepth,0.0));
+  c = mix(c, uFog, clamp(f,0.0,1.0));
+  frag = vec4(c, uAlpha);
+}`;
+const THERMAL_FS = `#version 300 es
+precision highp float;
+in vec3 vNrm, vWorld; in float vDepth;
+uniform vec3 uLight, uFog, uColor; uniform float uFogK, uAlpha, uBottom, uHeight, uTime;
+out vec4 frag;
+void main(){
+  float h = clamp((vWorld.y-uBottom)/uHeight, 0.0, 1.0);
+  /* 向上扫过的条纹带：一眼读出"这是在上升"，远景也能认出是气流而不是雾柱 */
+  /* 条纹只沿高度变化：横向相位会让柱子歪成一块楔子，读不出"上升" */
+  float band = 0.5+0.5*sin((vWorld.y - uTime*14.0)*0.32);
+  /* 两头淡出、中段保持：两侧边缘是竖直的，读作"一根上升的柱子"，而不是一座橙色山坡 */
+  float ramp = smoothstep(0.0, 0.10, h)*(1.0-smoothstep(0.44, 1.0, h));
+  float a = uAlpha*ramp*(0.40+0.60*band);
+  frag = vec4(uColor*(0.48+0.52*band), max(a,0.0));
+}`;
+
+const progTerrain = compile(TERRAIN_VS, TERRAIN_FS);
+const progProp    = compile(PROP_VS, PROP_FS);
+const progTherm   = compile(PROP_VS, THERMAL_FS);
+/* 天空：竖直渐变 + 地平线暖光（纯程序画，不依赖外部素材）。
+   之前是一块实心雾色，整帧一片灰蓝，像没开曝光。 */
+const SKY_VS = `#version 300 es
+in vec2 aPos;
+out vec2 vUv;
+void main(){ vUv = aPos*0.5+0.5; gl_Position = vec4(aPos,0.0,1.0); }`;
+const SKY_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform vec3 uTop, uHorizon, uGlow;
+out vec4 frag;
+void main(){
+  float h = clamp(vUv.y, 0.0, 1.0);
+  vec3 c = mix(uHorizon, uTop, smoothstep(0.38, 0.82, h));
+  float g = pow(clamp(1.0-abs(h-0.44)*2.9, 0.0, 1.0), 2.0);
+  c += uGlow * g;
+  frag = vec4(c, 1.0);
+}`;
+const progSky = compile(SKY_VS, SKY_FS);
+const uSky = { top:U(progSky,'uTop'), horizon:U(progSky,'uHorizon'), glow:U(progSky,'uGlow') };
+const skyMesh = (()=>{ const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  gl.bindVertexArray(null); return { vao }; })();
+
+function U(p,name){ return gl.getUniformLocation(p,name); }
+const uT = { proj:U(progTerrain,'uProj'), view:U(progTerrain,'uView'), light:U(progTerrain,'uLight'),
+  fog:U(progTerrain,'uFog'), fogK:U(progTerrain,'uFogK'), cam:U(progTerrain,'uCam') };
+const uP = { proj:U(progProp,'uProj'), view:U(progProp,'uView'), model:U(progProp,'uModel'),
+  light:U(progProp,'uLight'), fog:U(progProp,'uFog'), fogK:U(progProp,'uFogK'),
+  color:U(progProp,'uColor'), alpha:U(progProp,'uAlpha') };
+/* 气流柱的 uniform 必须取自气流柱自己的程序：从 uP 拷贝会把矩阵设到道具程序上，
+   气流柱程序拿到的全是默认零值，柱体等于完全没画出来（这正是"看不出有上升气流"的根因） */
+const uTh= { proj:U(progTherm,'uProj'), view:U(progTherm,'uView'), model:U(progTherm,'uModel'),
+  light:U(progTherm,'uLight'), fog:U(progTherm,'uFog'), fogK:U(progTherm,'uFogK'),
+  color:U(progTherm,'uColor'), alpha:U(progTherm,'uAlpha'),
+  bottom:U(progTherm,'uBottom'), height:U(progTherm,'uHeight'), time:U(progTherm,'uTime') };
+
+/* 地形网格 */
+let terrainVAO=null, terrainCount=0, terrainIdx=0;
+function buildTerrain(){
+  const n=SEG+1, half=WORLD/2, step=WORLD/SEG;
+  const pos=new Float32Array(n*n*3), nrm=new Float32Array(n*n*3), col=new Float32Array(n*n*3);
+  for(let j=0;j<n;j++) for(let i=0;i<n;i++){
+    const x=-half+i*step, z=-half+j*step, y=terrainH(x,z);
+    const k=(j*n+i), N=terrainNormal(x,z);
+    pos[k*3]=x; pos[k*3+1]=y; pos[k*3+2]=z;
+    nrm[k*3]=N[0]; nrm[k*3+1]=N[1]; nrm[k*3+2]=N[2];
+    const t=Math.max(0,Math.min(1,(y+RIDGE*0.25)/(AMP+RIDGE*0.75)));
+    let r,g,b;
+    if(t<0.32){ const u=t/0.32; r=0.13+0.13*u; g=0.29+0.15*u; b=0.15+0.07*u; }
+    else if(t<0.66){ const u=(t-0.32)/0.34; r=0.26+0.27*u; g=0.44-0.11*u; b=0.22+0.10*u; }
+    else { const u=(t-0.66)/0.34; r=0.53+0.27*u; g=0.33+0.36*u; b=0.32+0.33*u; }
+    const slope=1-N[1];
+    col[k*3]=r+slope*0.14; col[k*3+1]=g+slope*0.10; col[k*3+2]=b+slope*0.10;
+  }
+  const idx=new Uint32Array(SEG*SEG*6); let o=0;
+  for(let j=0;j<SEG;j++) for(let i=0;i<SEG;i++){
+    const a=j*n+i, b=j*n+i+1, c=(j+1)*n+i, d=(j+1)*n+i+1;
+    idx[o++]=a; idx[o++]=c; idx[o++]=b; idx[o++]=b; idx[o++]=c; idx[o++]=d;
+  }
+  if(terrainVAO) gl.deleteVertexArray(terrainVAO);
+  terrainVAO=gl.createVertexArray(); gl.bindVertexArray(terrainVAO);
+  const bind=(loc,data)=>{ const buf=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+    gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW); gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc,3,gl.FLOAT,false,0,0); };
+  bind(gl.getAttribLocation(progTerrain,'aPos'),pos);
+  bind(gl.getAttribLocation(progTerrain,'aNrm'),nrm);
+  bind(gl.getAttribLocation(progTerrain,'aCol'),col);
+  const ib=gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,idx,gl.STATIC_DRAW);
+  terrainIdx=idx.length;
+  gl.bindVertexArray(null);
+}
+/* 简单矩阵/几何工具 */
+function persp(fovy,aspect,near,far){ const f=1/Math.tan(fovy/2), nf=1/(near-far);
+  return new Float32Array([f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0]); }
+function lookAt(e,c,up){
+  let z=[e[0]-c[0],e[1]-c[1],e[2]-c[2]];
+  let zl=Math.hypot(z[0],z[1],z[2])||1; z=[z[0]/zl,z[1]/zl,z[2]/zl];
+  let x=[up[1]*z[2]-up[2]*z[1], up[2]*z[0]-up[0]*z[2], up[0]*z[1]-up[1]*z[0]];
+  let xl=Math.hypot(x[0],x[1],x[2])||1; x=[x[0]/xl,x[1]/xl,x[2]/xl];
+  const y=[z[1]*x[2]-z[2]*x[1], z[2]*x[0]-z[0]*x[2], z[0]*x[1]-z[1]*x[0]];
+  return new Float32Array([x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0,
+    -(x[0]*e[0]+x[1]*e[1]+x[2]*e[2]), -(y[0]*e[0]+y[1]*e[1]+y[2]*e[2]), -(z[0]*e[0]+z[1]*e[1]+z[2]*e[2]), 1]);
+}
+function rotY(a){ const c=Math.cos(a),s=Math.sin(a); return [c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1]; }
+function rotX(a){ const c=Math.cos(a),s=Math.sin(a); return [1,0,0,0, 0,c,-s,0, 0,s,c,0, 0,0,0,1]; }
+function rotZ(a){ const c=Math.cos(a),s=Math.sin(a); return [c,s,0,0, -s,c,0,0, 0,0,1,0, 0,0,0,1]; }
+function mul(a,b){ const o=new Array(16);
+  for(let c=0;c<4;c++) for(let r=0;r<4;r++){ o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3]; }
+  return o; }
+function modelMatrix(x,y,z,sx,sy,sz,ry,rp,rr){
+  let m=mul(rotY(ry), mul(rotX(rp), rotZ(rr)));
+  return [m[0]*sx,m[1]*sx,m[2]*sx,0, m[4]*sy,m[5]*sy,m[6]*sy,0, m[8]*sz,m[9]*sz,m[10]*sz,0, x,y,z,1];
+}
+function makeMesh(prog, positions, normals, indices){
+  const vao=gl.createVertexArray(); gl.bindVertexArray(vao);
+  const bind=(loc,data)=>{ const b=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc,3,gl.FLOAT,false,0,0); };
+  bind(gl.getAttribLocation(prog,'aPos'),positions);
+  bind(gl.getAttribLocation(prog,'aNrm'),normals);
+  const ib=gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices),gl.STATIC_DRAW);
+  gl.bindVertexArray(null);
+  return {vao, count:indices.length};
+}
+/* 滑翔翼：三角翼面 + 龙骨 + 飞行员 */
+const wing=(()=>{
+  const P=[],N=[],I=[];
+  const add=(x,y,z)=>{P.push(x,y,z);N.push(0,1,0);};
+  add(0,0,2.4); add(-2.6,0,-1.4); add(2.6,0,-1.4);           // 主翼面（朝 +Z 为机头）
+  add(0,0,2.4); add(2.6,0,-1.4); add(0.0,-0.18,-0.6);
+  add(0,0,2.4); add(0.0,-0.18,-0.6); add(-2.6,0,-1.4);
+  const keelTop=[[0,0.35,0.9],[0,0.35,-1.0],[0,0.35,2.2]];
+  for(const k of keelTop){ P.push(k[0],k[1],k[2]); N.push(0,1,0); }
+  I.push(0,1,2, 0,2,3, 3,4,5, 6,7,8);
+  return makeMesh(progProp,P,N,I);
+})();
+/* 形态可读性（ADR 0012）：上一版把同一个翼面缩放 0.72→1.24，第三人称里翼面本来只有几像素，
+   缩放完全看不出来 —— 真人试玩的第一句反馈就是"并没有什么改变"。玩家看不见自己换了形态，
+   就不会去按那个键。现在两个形态各有一套几何，按 morphA 交叉淡入：
+     收翼 = 展向 1.1m 的一根针（手臂贴紧、后掠）
+     开伞 = 展向 6.8m 的宽三角伞衣 + 头顶一面浅弧伞翼 + 两根伞绳
+   形态的物理仍然只由 area/dragX 决定（ADR 0011），这里只改"看得见"。 */
+const wingTuck=(()=>{
+  const P=[],N=[],I=[];
+  const add=(x,y,z)=>{P.push(x,y,z);N.push(0,1,0);};
+  add(0,0,2.7); add(-1.30,0,-2.0); add(1.30,0,-2.0);
+  add(0,0,2.7); add(1.30,0,-2.0); add(0,-0.16,-0.5);
+  add(0,0,2.7); add(0,-0.16,-0.5); add(-1.30,0,-2.0);
+  I.push(0,1,2, 0,2,3, 3,4,5);
+  return makeMesh(progProp,P,N,I);
+})();
+const wingCan=(()=>{
+  const P=[],N=[],I=[];
+  const add=(x,y,z)=>{P.push(x,y,z);N.push(0,1,0);};
+  add(0,0,2.1); add(-3.4,0,-1.7); add(3.4,0,-1.7);
+  add(0,0,2.1); add(3.4,0,-1.7); add(0,-0.24,-0.8);
+  add(0,0,2.1); add(0,-0.24,-0.8); add(-3.4,0,-1.7);
+  I.push(0,1,2, 0,2,3, 3,4,5);
+  return makeMesh(progProp,P,N,I);
+})();
+/* 伞翼：局部 X = 展向 ±3.2、Z = 前后缘、Y 沿展向不变、沿前后方向鼓成浅弧。
+   第三人称机位在身后上方，伞衣就在镜头里 —— 它是比翼面大一个量级的形态证据。 */
+const canopyMesh=(()=>{
+  const U=10, V=7, P=[],N=[],I=[];
+  for(let i=0;i<=U;i++){ const x=-3.2+6.4*i/U;
+    for(let j=0;j<=V;j++){ const f=j/V;
+      P.push(x, 0.45+1.7*Math.sin(Math.PI*f), 1.5-3.0*f);
+      const ny=1, nz=(0.5-f)*0.85, l=Math.hypot(ny,nz);
+      N.push(0, ny/l, nz/l); } }
+  for(let i=0;i<U;i++) for(let j=0;j<V;j++){ const a=i*(V+1)+j, b=a+V+1;
+    I.push(a,b,a+1, a+1,b,b+1); }
+  return makeMesh(progProp,P,N,I);
+})();
+const ringMesh=(()=>{
+  const R=1, TU=20, TV=9, P=[],N=[],I=[];
+  for(let i=0;i<=TU;i++){ const a=i/TU*Math.PI*2, ca=Math.cos(a), sa=Math.sin(a);
+    for(let j=0;j<=TV;j++){ const b=j/TV*Math.PI*2, cb=Math.cos(b), sb=Math.sin(b);
+      P.push((R+0.09*cb)*ca, (R+0.09*cb)*sa, 0.09*sb);
+      N.push(cb*ca, cb*sa, sb); } }
+  for(let i=0;i<TU;i++) for(let j=0;j<TV;j++){
+    const a=i*(TV+1)+j, b=a+TV+1; I.push(a,b,a+1, a+1,b,b+1); }
+  return makeMesh(progProp,P,N,I);
+})();
+/* 竖管的"墙"：一张带圆洞的石色圆盘（局部 XY 平面、法线 = 局部 Z、外半径 1、内半径 = 洞口比例）。
+   torus 环只说"这里有个洞"，没说"别的地方是墙"。竖管的紧张感恰恰来自后者：整条管子被墙填满，
+   只有这一个洞能过。墙盘与环共用同一个 azim 与同一个 r，所以看到的洞就是判的洞（ADR 0009 的规矩）。 */
+function makeDisc(inner){
+  const S=30, P=[],N=[],I=[];
+  for(let i=0;i<=S;i++){ const a=i/S*Math.PI*2, ca=Math.cos(a), sa=Math.sin(a);
+    P.push(ca*inner,sa*inner,0); N.push(0,0,1);
+    P.push(ca,sa,0);             N.push(0,0,1); }
+  for(let i=0;i<S;i++){ const a=i*2; I.push(a,a+2,a+1, a+1,a+2,a+3); }
+  return makeMesh(progProp,P,N,I);
+}
+const discCache={};
+function discMesh(inner){ const k=inner.toFixed(3); if(!discCache[k]) discCache[k]=makeDisc(inner); return discCache[k]; }
+/* 岩柱几何：三种剪影，局部坐标 0..1 高、单位半径，实例化靠缩放与旋转 */
+const rockMeshes=[0,1,2].map(v=>{
+  const SIDES=7, RINGS=4, P=[],N=[],I=[];
+  for(let j=0;j<=RINGS;j++){
+    const f=j/RINGS, taper=1-0.58*f*f;
+    for(let i=0;i<SIDES;i++){
+      const a=i/SIDES*Math.PI*2 + v*0.42 + f*0.4;
+      const jag=0.74+0.40*hash2(i*13+v*31, j*7+v*17);
+      const r=taper*jag, ca=Math.cos(a), sa=Math.sin(a);
+      P.push(ca*r, f, sa*r);
+      const nx=ca, ny=0.42, nz=sa, l=Math.hypot(nx,ny,nz);
+      N.push(nx/l, ny/l, nz/l);
+    }
+  }
+  for(let j=0;j<RINGS;j++) for(let i=0;i<SIDES;i++){
+    const a=j*SIDES+i, b=j*SIDES+(i+1)%SIDES, c=(j+1)*SIDES+i, d=(j+1)*SIDES+(i+1)%SIDES;
+    I.push(a,c,b, b,c,d);
+  }
+  const top=RINGS*SIDES; P.push(0,1,0); N.push(0,1,0);
+  for(let i=0;i<SIDES;i++) I.push(top, RINGS*SIDES+i, RINGS*SIDES+(i+1)%SIDES);
+  return makeMesh(progProp,P,N,I);
+});
+const tubeMesh=(()=>{  // 单位半径、单位高度(0..1) 的开口圆柱
+  const S=14, P=[],N=[],I=[];
+  for(let i=0;i<=S;i++){ const a=i/S*Math.PI*2, ca=Math.cos(a), sa=Math.sin(a);
+    for(let j=0;j<2;j++){ P.push(ca,j,sa); N.push(ca,0,sa); } }
+  for(let i=0;i<S;i++){ const a=i*2; I.push(a,a+1,a+2, a+2,a+1,a+3); }
+  return makeMesh(progTherm,P,N,I);
+})();
+
+/* ============================================================
+   3. 飞行物理（空气动力学近似）
+   ============================================================ */
+const M=110, S=14, G=9.81, RHO0=1.225, HSCALE=8000, CL_SLOPE=5.5, CL_MAX=1.6, AOA_STALL=0.24,
+      V_TRIM=21, K_SPD=0.35, K_LEAD=0.9;
+/* 配平标定：CL_TRIM = 升力=重力 在配平速度下所需的升力系数，配平迎角由它反推。
+   改 V_TRIM 必须同步改这里，否则三个升阻比档位不再可比（ADR 0007）。 */
+const CL_TRIM = 2*M*G/(RHO0*S*V_TRIM*V_TRIM), AOA_CRUISE = CL_TRIM/CL_SLOPE;
+/* 拉杆/推杆的幅度按"载荷因子"标定：满拉杆 ≈ +1.35 倍配平升力。
+   迎角幅度随配平速度自动缩放，否则提速后拉杆会让机翼过载甚至失速。
+   幅度下限的由来：速度稳定反馈 K_SPD 会把抬头指令抵回去，满拉杆的稳态速度
+   ≈ V_TRIM - A_PITCH*V_TRIM/K_SPD ≈ 16.5 m/s，正好落进"软着陆窗口"，
+   拉杆换高度/拉杆落地才重新成立（否则提速后每次都判坠地）。 */
+const A_PITCH = 1.35*CL_TRIM/CL_SLOPE;
+const CASH_RATE = 1.2;   /* 每米高度兑多少分：指令行的预估与结算用同一个数 */
+/* 兑现曲线带拐点：70m 以内 1 分/1.2 分，超出部分只按 35% 计。
+   线性兑现会让"按 E 越早越高越赚"成为唯一策略，而高度是靠飘 20–30 秒换的——
+   等于奖励等待，也让"高高度时还该不该穿环"这个问题失去意义。
+   加了拐点之后，指令行的高高度指令仍然指向环，低高度才指向落地：
+   下一步目标由高度决定，而不是由玩家猜。 */
+const CASH_KNEE = 70, CASH_MARGIN = 0.35;
+/* 着陆段的迎角上限。假设是"收紧抬头幅度能让进近不冲高"，扫描否决了它：
+   0.34/0.28/0.22/0.18/0.14 五档的进近时长 20.5–27.7s、离地高度回弹 69–81m，几乎没差别——
+   回弹来自高度与速度的能量交换（phugoid）和地形起伏，不是抬头幅度。旋钮留着，默认等于通用上限。 */
+let FLARE_AOA_CAP = 0.34;
+function cashOf(agl){ const a=Math.max(0,agl);
+  const eff = a<=CASH_KNEE? a : CASH_KNEE + (a-CASH_KNEE)*CASH_MARGIN;
+  return Math.round(eff*CASH_RATE); }
+let FLARE_DRAG = 0;      /* 试过给着陆段加阻（0.06/0.12）：拉杆稳态速度被拉到失速以下，落地率归零，故关闭 */
+const G2R=Math.PI/180;
+const st = {
+  pos:[0,0,0], vel:[0,0,0], yaw:0, pitch:0, roll:0,
+  att:0, rollS:0, pitchVel:0, air:0, aoa:0, cl:0, ld:0, sink:0, agl:0, stalled:false,
+  tau:DEFAULTS.tau, ldTarget:DEFAULTS.ld, thermalN:DEFAULTS.nThermal, cam:DEFAULTS.cam,
+  thermals:[], rings:[], rocks:[], gates:[], brush:0, score:0, t0:0, alive:true, thermalTime:0, ringHits:0, grazes:0, peak:0,
+  thermalSeen:false, firstThermal:null, thermalEntries:0, wasInside:false,
+  tube:0, streak:0, streakMax:0, clock:0, timeout:0, unlock:0, tubeCenter:null,
+  rank:'', clockWarn:0, clockFrozen:0, trail:[], trailT:0, flash:0, beat:0,
+  modeFeature:0, morph:0, morphA:0, opens:0, tuckT:0, narrowHits:0, slowHits:0,
+  tubeShape:'', fastHits:0, liftBase:null, liftMax:0, morphFlash:0
+};
+let cd0=0.05, kInd=0.055, airPrev=V_TRIM, airRate=0;
+function applyLevel(lv){
+  st.tau = lv.tau ?? DEFAULTS.tau;
+  st.ldTarget = lv.ld ?? DEFAULTS.ld;
+  /* 阻力分配按配平点标定：在 CL=CL_TRIM（即空速 V_TRIM）处实际升阻比 = ldTarget，
+     其中诱导阻力占 32%（与旧标定同一比例），所以三档 L/D 仍是纯比值比较。 */
+  cd0 = 0.68*CL_TRIM/st.ldTarget; kInd = 0.32/(st.ldTarget*CL_TRIM);
+  AMP = lv.amp ?? DEFAULTS.amp; RIDGE = lv.ridge ?? DEFAULTS.ridge;
+  buildRocks();
+  st.thermalN = lv.n ?? DEFAULTS.nThermal;
+  st.cam = CAMOVERRIDE ?? lv.cam ?? DEFAULTS.cam;
+  buildTerrain(); buildField();
+  /* 赛道化任务：在航线建好之后再改写成竖管（buildTube 要替换整条航线并用 terrainH 定基础高度） */
+  /* st.tube 的语义是"赛道模式"（倒计时/连击/名次/速度带/风线的总开关），不是"竖管"。
+     闸门链也是赛道：第一版只写 lv.flow 不写 lv.tube => flow 档跑成了自由飞行，
+     时钟/连击/速度带/风线全部没生效，所以横向版本读起来"没有压力"（work/intro-flow-check.mjs）。 */
+  st.tube = (lv.tube || lv.flow) ? 1 : 0;
+  st.tubeShape = lv.tube? 'spiral' : (lv.flow? 'flow' : '');
+  if(lv.tube) buildTube(); else if(lv.flow) buildFlow();
+  /* 形态档开关。开局一律收翼：从塔顶跳下，玩家第一件要做的事是抢速度，不是张开。 */
+  st.modeFeature = lv.mode ?? 0;
+  st.morph = 0; st.morphA = 0; st.opens = 0; st.tuckT = 0; st.narrowHits = 0; st.slowHits = 0;
+  st.fastHits = 0; st.liftBase = null; st.liftMax = 0; st.morphFlash = 0;
+}
+/* 测量确定性（ADR 0011 复盘项）：出生态抖动原来是 Math.random()，而世界几何走 prand(seed) 固定值
+   => 同一条赛道、同一份物理，在不同页面加载下能读出 4-8.5 口的差别（work/tuck-speed-sweep.json）。
+   那样任何档间差异都可能只是抖动噪声，结论站不住。
+   ?rseed=<int> 时改成确定性伪随机：抖动按"局序号"循环 12 个出生态 => 档内仍有真实散布，
+   而不同档的第 s 局拿到同一个出生态（配对比较）。真人玩家不带这个参数，行为与原来完全一致。 */
+const RSEED = Number(new URLSearchParams(location.search).get('rseed') || 0);
+let spawnIdx = 0, spawnCall = 0;
+function rand(a,b){
+  if(!RSEED) return a+Math.random()*(b-a);
+  const u = prand(RSEED*7 + spawnIdx*13 + spawnCall); spawnCall++;
+  return a + u*(b-a);
+}
+/* 岩柱位置用固定种子生成：每局、每个实验组完全相同（不是随机差异，也不构成线索） */
+function prand(i){ let n=(i*2654435761 + seed*7919)|0; n=Math.imul(n^(n>>>13),1274126177); n=n^(n>>>16); return (n>>>0)/4294967295; }
+function buildRocks(){
+  const rocks=[], gates=[], lim=WORLD*0.40;
+  for(let g=0;g<22;g++){
+    const cx=(prand(g*7+1)*2-1)*lim, cz=(prand(g*7+2)*2-1)*lim;
+    const dir=prand(g*7+3)*Math.PI;                 /* 穿过缝隙的方向 */
+    const hgt=90+prand(g*7+5)*150;
+    const rad=8+prand(g*7+6)*5;                     /* 柱半径 8–13m */
+    const half=rad+9+prand(g*7+4)*9;                /* 净缝宽 18–36m：21 m/s 下够穿但不宽松 */
+    const nx=-Math.sin(dir), nz=Math.cos(dir);      /* 两块岩柱分列缝隙两侧 */
+    for(const s of [-1,1]){
+      const x=cx+nx*half*s, z=cz+nz*half*s;
+      rocks.push({x,z,base:terrainH(x,z)-9,h:hgt*(0.85+prand(g*9+s*3)*0.35),
+        rad, yaw:prand(g*11+s*5)*6.283, v:Math.floor(prand(g*13+s*7)*3)});
+    }
+    gates.push({x:cx, z:cz, y:terrainH(cx,cz)+hgt*0.55, ax:Math.cos(dir), az:Math.sin(dir),
+      nx, nz, half, got:false});
+  }
+  for(let i=0;i<22;i++){                            /* 零散石峰：低空的速度参照物 */
+    const x=(prand(i*5+311)*2-1)*lim, z=(prand(i*5+313)*2-1)*lim;
+    if(gates.some(g=>Math.hypot(x-g.x, z-g.z)<62)) continue;   /* 别把缝口自己堵住 */
+    rocks.push({x,z,base:terrainH(x,z)-8,h:60+prand(i*5+317)*170,
+      rad:7+prand(i*5+319)*11, yaw:prand(i*5+323)*6.283, v:Math.floor(prand(i*5+329)*3)});
+  }
+  st.rocks=rocks; st.gates=gates;
+}
+/* 把点推出岩柱范围（相机与眼位用，避免穿进石头里糊屏） */
+function pushOutRocks(p){
+  for(const r of st.rocks){
+    const dx=p[0]-r.x, dz=p[2]-r.z, d=Math.hypot(dx,dz);
+    if(p[1]>r.base-2 && p[1]<r.base+r.h && d<r.rad*1.35){
+      const need=r.rad*1.35-d, k=need/(d||1);
+      if(d<0.4){ p[0]+=r.rad*1.35; } else { p[0]+=dx*k; p[2]+=dz*k; }
+    }
+  }
+}
+function buildField(){
+  st.thermals=[];
+  for(let i=0;i<st.thermalN;i++){
+    /* 气流柱位置也改固定种子：同一档位的每一局世界完全相同，组间比较少一层噪声 */
+    const x=(prand(i*17+3)*2-1)*WORLD*0.42, z=(prand(i*17+5)*2-1)*WORLD*0.42;
+    /* 半径下限按"能绕着柱心盘旋"倒推：盘旋时约 25 m/s、52° 坡，转弯半径约 45–52 m，
+       再加上满强度的平台区，柱半径小于这个数就会绕出有效区，盘旋换高度不成立。 */
+    st.thermals.push({x,z,r:105+prand(i*17+7)*63,s:6.5+prand(i*17+11)*3.1,base:terrainH(x,z),
+      h:340+prand(i*17+13)*240,ph:prand(i*17+19)*6.28});
+  }
+  buildRoute();
+}
+/* 环不是散点，是一条航线。旧做法把 16 个环随机撒在 3km 见方的世界里，平均间距 500–700m，
+   而滑翔机只有约 21 m/s、又不能白手爬升——结果是"跟着标记飞 30 秒才够得着一个环"。
+   航线把这件事变成可读的：腿长 240–400m，多数腿缓降（滑翔机用高度换距离），
+   每 5 个环放一个"要爬升才够得着"的高环。航线用固定种子生成，两档同一条：
+   有气流的档位才真够得着那些高环，而这正是 H3 要测的机制路径。 */
+function routeNode(i, prev){
+  const lim=WORLD*0.40;
+  /* 相邻两段的转角限制在 ±20°：本机 52° 坡的转弯半径约 35m，转角 63° 时
+     "下一个环"会落到侧后方 90° 以上，玩家刚穿完上一个环就被要求掉头——
+     试玩里"飞了半天距离不减"是这个几何问题，不是操作问题。 */
+  let dir=(prev? prev.dir : prand(700)*6.283) + (prand(701+i)-0.5)*0.7;
+  /* 腿长压到 160–260m：配平 21 m/s 时约 8–12 秒够得着下一个环。
+     旧值 210–340m 意味着平均 15 秒才够着一个环，玩家在半路就忘了自己要干什么。 */
+  const leg=160+prand(702+i)*100;
+  const px=prev? prev.x : (prand(705)*2-1)*lim*0.5, pz=prev? prev.z : (prand(706)*2-1)*lim*0.5;
+  /* 世界有边界：航线走到边上要折返，不能把一串节点挤在墙上（挤在墙上时腿长会塌成 100m 以内） */
+  let x=px+Math.sin(dir)*leg, z=pz+Math.cos(dir)*leg;
+  if(Math.abs(x)>lim) dir=Math.PI-dir;
+  if(Math.abs(z)>lim) dir=-dir;
+  x=Math.max(-lim,Math.min(lim, px+Math.sin(dir)*leg));
+  z=Math.max(-lim,Math.min(lim, pz+Math.cos(dir)*leg));
+  /* 前 3 环是教学段：不爬升、不穿缝，只要顺着下滑线跟着标记直飞就能穿。
+     缓降量按新腿长配：沉降约 2 m/s、前进 21 m/s，160–260m 的腿自然掉 15–25m，
+     所以后续环基本落在同一条下滑线上，第一环不需要任何操作就能命中。 */
+  const teach=i<3;
+  const climb=!teach && (i%5===4), wantGate=!teach && (i%5===2);
+  /* 爬升腿 +55~100m：有气流的档位靠盘旋回填（机制路径 H3），没气流的档位要拿速度换高度、
+     勉强够得着但会把高度花光。原来 +80~140m 在对照组等于"这个环不可能"，组间差异就变成运气而不是手感。 */
+  /* 起点高度 210 -> 185：配平沉降约 2.5 m/s，220m 的余量把一局推到 100–110s，超出"一局 90 秒"的承诺；
+     185m 约等于 60s 的下滑 + 22s 的进近，同时不压低 ≥60s 这个指标（ADR 0008 实测）。 */
+  let y = prev? (climb? prev.y+55+prand(703+i)*45 : prev.y-(12+prand(704+i)*22)) : terrainH(x,z)+185;
+  let gateRef=null;
+  if(wantGate){          /* 每 5 段安排一次"从缝里穿过去"：穿缝不该是玩家自己找的彩蛋 */
+    let g=null, gd=1e9;
+    for(const c of st.gates){ const d=Math.hypot(c.x-x,c.z-z); if(d<gd){ gd=d; g=c; } }
+    if(g && gd<700){ gateRef=g; x=g.x; z=g.z; y=g.y; dir=Math.atan2(g.ax,g.az); }
+  }
+  if(!gateRef) y = Math.max(terrainH(x,z)+55, Math.min(terrainH(x,z)+430, y));
+  return {x,y,z,dir,climb,gateRef};
+}
+function ringFromNode(n,i){
+  if(n.gateRef){           /* 缝口的门：穿缝与穿环是同一个动作 */
+    const g=n.gateRef;
+    return {x:g.x, y:g.y, z:g.z, r:Math.max(7,Math.min(12,g.half*0.72)),
+      yaw:Math.atan2(g.ax,g.az), gate:true, got:false};
+  }
+  if(n.climb && st.thermals.length){
+    let th=null, td=1e9;
+    for(const t of st.thermals){ const d=Math.hypot(t.x-n.x,t.z-n.z); if(d<td){ td=d; th=t; } }
+    if(th && td<260){        /* "要爬升"的高环挪进附近那股风里：回填高度与穿环是同一件事 */
+      const k=Math.min(1,td/th.r)*0.5;
+      return {x:th.x+(n.x-th.x)*k, z:th.z+(n.z-th.z)*k,
+        y:Math.max(th.base+90, Math.min(th.base+th.h*0.6, n.y)), r:30+prand(710+i)*12, got:false};
+    }
+  }
+  /* 开阔环半径 22–31m（原 16–24m）。按穿环容差反推：21 m/s 时侧向偏 1m 只需 0.05s 修正，
+     但转弯要 1–2s 才生效，容差小于这个数就等于要求玩家提前对航向——试玩里的"圈难命中"是这么来的。 */
+  /* 开阔环半径 32–44m。下限的由来：52° 坡的转弯半径约 35m，连续修正能达到的侧向精度
+     约 0.6R；环半径小于这个数时"对准"在物理上做不到，玩家只能绕着环转圈。
+     判定改成"穿过盘面"后又放大一档：环口直径就是容差，而试玩里仍有人反复擦环外侧 5–10m。 */
+  return {x:n.x, y:n.y, z:n.z, r:32+prand(711+i)*12, got:false};
+}
+/* 环的口朝向 = 进近方向（上一环 → 这一环）。旧实现让环一直转向对着镜头，
+   于是它在任何位置都读成一枚正对观众的扁圆盘："平的圈"就是这么来的——
+   它没有"该从哪边进去"的信息，玩家无从判断自己有没有对上。
+   立在航线上之后：对进时看到圆口，偏航时看到侧棱，形状本身就是误差指示。 */
+function ringMeta(r,n,prev,i){
+  r.idx=i;                                  /* 航线序号：标记与指令行都按它说"环 N" */
+  r.azim = r.gate? r.yaw : Math.atan2(n.x-prev.x, n.z-prev.z);
+  return r;
+}
+/* 竖管赛道（ADR 0010）：塔列围成一根管道，目标口沿螺旋往下排成一串，倒计时把"高度"
+   翻译成"节奏"。几何不是调出来的，是从滑翔包络倒推出来的：
+   配平 21 m/s、L/D=9 ⇒ 下滑角 atan(1/9) ≈ 6.3°、沉降约 2.3 m/s；推杆到约 27 m/s 时沉降约 3.6 m/s。
+   一级口必须满足 弦长 / 落差 ≈ 1/tan(6.3°) ≈ 9，否则赛道要求的是这架翼做不到的事。
+   旧值弦长 66m、落差 26m ⇒ 需要约 7.2 m/s 的沉降，是能力的 3 倍；脚本飞行员实测
+   10 口只穿 1 口、100% 擦墙（work/course-check.json）。那不是紧张，那是不可能。
+   新值 RG=118、STEP=60° ⇒ 弦长 118m；DROP=15m ⇒ 下滑角 7.3°，比配平滑翔（6.3°）略陡，
+   所以"推杆"是默认节奏，"拉杆"是给窄口留的精度拍。一段配平 5.6s、推杆 4.4s、磨蹭 6.6s，续时 +5.5s。
+   开局 17s + 每口续 5.8s：一段 6.6s ⇒ 净亏 0.8s，数字一直在往下掉、穿一口才续回来，
+   这个锯齿就是紧张感本身。扫描（work/tube-tune.py，每格 n=14、三种脚本飞行员混合 = 42 局）：
+   22/19/16 + 续 5.5 + 开 20s → 超时 23.7%、红区 15.0s、最低 3.1s；
+   23/20/18 + 续 5.5 + 开 20s → 超时 26.3%、红区 12.5s（窄口太松，收口没压力）；
+   23/20/18 + 续 5.8 + 开 17s → 超时 28.7%、红区 18.5s、最低 2.9s；
+   22/19/16 + 续 5.8 + 开 17s → 超时 26.3%、红区 20.5s、最低 2.7s、解锁 73.7% ← 选这条。
+   为什么"起点压低、续时抬高"：续时抬到 5.8s 后 20s 起步会把表存得太满，整局只有 3 秒在红区；
+   起点压到 17s 让锯齿更早进红区，紧张感的秒数从 15s 提到 20.5s，而超时率只涨 2.6 个百分点。
+   管高 TOP=200m 而不是 240m：10 口吃掉 150m，最后一口离地约 50m，正好落进落地段。
+   按 240m 试跑时最后一口还在 90m，拉杆进近要 30s 以上，整局 134s——赛道跑完了却被进近拖长
+   （ADR 0008 的进近长度问题在这里会被放大成"任务之后还有一分钟落地"）。
+   及格线按脚本飞行员实测放：它们每段 7.0–7.2s（含修正过冲与擦墙掉速，比理想值慢约 1.4s），
+   穿到 7–8 口才跑得完 30s 起步的倒计时，穿 6 口正好差一点。熟练的飞行员能跑完并剩下 20s+。 
+   横向容差 64m（口在半径 118、环径 26、兜底圆柱 182）。第一版是 40m，实测擦墙 100%、
+   连击上限 1.3：容差小于"一次修正能达的精度"时，赛道考的是运气而不是操作。
+   沿螺旋飞行的必需转弯半径 = 弦长/(2·sin(Δ/2)) = 118m ⇒ 21 m/s 时只需约 21° 坡度，
+   远小于本机 52° 的权限，所以"转得过去"不是赛道的难点，"连续做对"才是。
+   诚实标注：这是一个**特性级因子**（几何 + 时限 + 连击 + 解锁 + 名次一起进），不是一个参数级旋钮。
+   若 C1 赢，下一轮再拆成"只有倒计时 / 只有连击"两档做归因。 */
+const TUBE={R:190, RC:182, RT:186, N:16, RG:118, GATES:10, STEP:60*G2R, DROP:15, TOP:200,
+  RING:26, NARROW:{3:22, 6:19, 9:16}, CLOCK:17, CLOCK_MAX:36, BONUS:5.8, UNLOCK:8, NARROW_X:1.5};
+/* 空中形态（ADR 0011）：两个形态只改一件事 —— 翼面面积与净阻力系数，其余参数一概不动。
+   为什么不能"直接发一个减速按钮"：那副伞就不是空气动力学，而是玩家手里的手刹，
+   验证的就不再是"空中调节值不值钱"，而是"手刹好不好用"。
+   ---- 第一版标定失败的原因（诚实记录，别再改回去）----
+   第一版写的是 TUCK{area 0.55, dragX 2.9}、CAN{area 1.45, dragX 0.9}，"按目标沉降角反解"。
+   实测（work/mode-check.json N=14）收翼全程局：穿口 1、超时 100%、擦墙 100%。原因是两条叠加：
+     (1) 配平双算：vTrim=V_TRIM/√area 已经把面积算进去了，aoaTrim=AOA_CRUISE/area 又算一次，
+         两者相乘正好抵消 ⇒ 升力曲线和基线一样，配平速度根本没涨到 28 m/s（实测 16.4）。
+     (2) 阻力太脏：cd0·dragX=0.145 ⇒ 最大升阻比 = 1/(2√(cd0·dragX·kInd)) = 5.6 ⇒
+         最小沉降角 atan(1/5.6) = 10.2°。而螺旋必需沉降角是 atan(15/118) = 7.3°（ADR 0010）。
+         每口多沉 118·(tan10.2°−tan7.3°) ≈ 6.3m，十口多沉 63m，而环口半径只有 26m ⇒
+         收到第 4–5 口就一定从口的下沿穿出去。那不是"紧张"，那是"做不到"。
+   ---- 现在的标定：按"每口净时间"和"环口竖直容差"两个约束反解 ----
+   约束 A（可行性）：两个形态都必须做得到 γ ≤ 8.5°。允许累计下沉偏差的上限是环口半径 26m
+     ⇒ 十口最多每口多沉 2.6m ⇒ tanγ ≤ (15+2.6)/118 ⇒ γ ≤ 8.5° ⇒ L/D 在配平速度处 ≥ 6.7。
+   约束 C（转弯权限）：螺旋所需坡度 atan(v²/(g·118)) 必须 ≤ 本机 52° 权限的一半留余量 ⇒ v ≤ 25.5 m/s。
+   约束 B（张力）：配平速度必须拉开，否则"形态"退化成"另一个俯仰键"。
+     收翼面积越小 ⇒ 同一升力需要更高的动压 ⇒ 配平速度越高；开伞反之。
+   dragX 按约束 A 反解（cd0=0.05、kInd=0.055 由升阻比档位标定给出）：
+     配平处 cl = 2W·cosγ/(ρ·S·area·v_trim²)，γ = atan(cd0·dragX/cl + kInd·cl)。
+     收翼 area 0.72 ⇒ 配平 24.7 m/s、每口 4.8s、倒计时净赚 1.0s；dragX 0.70 ⇒ a=0.035 ⇒ γ(配平)≈7.7°、
+       失速 10.6 m/s、螺旋所需坡度 atan(24.7²/(9.81·118)) = 28°。
+     开伞 area 1.50 ⇒ 配平 17.2 m/s、每口 6.9s、净亏 1.1s；dragX 0.85 ⇒ a=0.0425 ⇒ γ(配平)≈7.4°、
+       失速 7.3 m/s、螺旋所需坡度 14°。
+   两档配平速度差从第一版的 29/17.4 收到 24.7/17.2，是被实测逼出来的：29 m/s 时螺旋要 36° 坡度，
+   而任何"误差比例放坡"型飞行员在高坡度下都会过转（过转=飞过口外侧=擦墙=掉速=错过=时钟清零）。
+   实测收翼全程局 2–3 口、超时 86–100%（work/pilot-sweep.json 里 4 种横侧律 × 6 组参数全灭），
+   那已经不是"快有代价"，是"这条赛道不在本机权限里"。28° 的坡度仍在 52° 权限内且留出一倍余量。
+   两个 dragX 都小于 1（收翼更干净是物理事实：折叠手臂的寄生阻力更低）。这不是"伞没有阻力"：
+   伞的面积项才是它慢的原因，而且它每口都在给倒计时扣钱。
+   于是张力是三项，全部可测：收翼抢时间（净赚 1.6s/口）但空速 28 ⇒ 拿不到窄口慢速加分（阈值 20.5）、
+   也过不了软着陆窗口（air ≤ 19.6 ⇒ 收翼落地必判坠地、高度兑现清零）；
+   开伞慢（净亏 1.0s/口）但窄口 ×1.8、能安全兑现高度。最优化只能是"混着来"。 */
+const MODE={TAU:0.38, SLOW_MAX:20.5, SLOW_X:1.8,
+  TUCK:{area:0.72, dragX:0.70}, CAN:{area:1.50, dragX:0.85},
+  /* 稳态配平速度的**实测值**（work/mode-check.json 的 envelope 段：150s 长窗、每格 4 次重复、扣掉气流垂直分量）。
+     开场卡片里那两个 m/s 从这里填，不许手抄：ADR 0010 第 8 条踩过两次"常量改了、文案没改"，
+     而第一版卡片写的是设计目标 28 m/s，实测 25.5 —— 差 2.5 m/s 就是每口差 0.5 秒的节奏规划。 */
+  V_TUCK:25.5, V_CAN:17.4};
+/* 横向闸门链（ADR 0012）：把"加速—滑翔—减速"三拍从竖管里搬到一条横穿世界的下降闸门线上。
+   为什么必须换几何：上一轮在竖管里实测（work/mode-check.json，4 种子 × 24 局/档）——
+     全程开伞 9.44 口 Δ+2.25[+1.33,+3.20]、坠地 0%；全程收翼 1.56 口 Δ−5.62、超时 94%。
+   也就是"快"在竖管里没有任何兑现处：口沿螺旋每 72° 降 15m，弦长固定，快只让你更早到，
+   而倒计时按口续时 ⇒ 早到不省钱。张力缺口属赛道几何，不是形态（ADR 0011 第 7 条）。
+   ---- 这一版几何的设计约束（全部可测） ----
+   A 沉降角：三档配平滑翔角 6.5°、收翼 5.0°、开伞 5.9°（work/mode-check.json envelope）。
+     闸门线坡度取 5.3° ⇒ 收翼比线浅 0.3°、开伞比线深 0.6° ⇒ 210m 的长段里，
+     收翼到得比口高 1.1m、开伞低 2.3m，都在口半径 14–30m 内。线不能再陡：
+     开伞压杆到底也只有 γ=6.7°，陡于 7° 就是"这架翼飞不到的赛道"（ADR 0011 的失败教训）。
+   B 快慢各有兑现处：长段 210m 接宽口（半径 30）——只有收翼冲过去才吃得到 ×1.7（≥22 m/s），
+     短段 150m 接窄口（半径 14–16，位于 S 弯的顶点）——只有开伞减速才转得进、才吃得到 ×1.8（≤20.5 m/s）。
+     单一形态永远只吃得到一边，中间速度（21.4）两边都吃不到 ⇒ 形态的兑现处第一次被写进计分表。
+   C 横向坡度权限：S 弯的顶点偏距 A=90–115m。过顶的必需坡度 atan(v²/(g·R))，
+     R = 段长/(2·sin(Δ/2))：短段 Δ=atan(90/150)=31° ⇒ R≈146m ⇒ 收翼 24°、开伞 12°。
+     都在 52° 权限内，但收翼那一档接近权限的一半且要求精度 ⇒ 窄口自然该用开伞过。
+   D 倒计时：开局 12s、穿一道续 7.6s。理想节奏：收翼全程每道均 7.05s（净 +0.55 ⇒ 表存满、分低），
+     开伞全程每道均 10.3s（净 −2.7 ⇒ 第 4–5 道就断表），交替型每道均 8.4s（净 −1.4 ⇒ 跑到最后但一直在红区）。
+     这才是参考片那种"晚了来不及、早了没分"的形状：时钟罚"一直慢"，计分罚"一直快"。
+   E 地形：走廊沿固定种子的直线，底高取沿线地形最高点；任何一口若低于地形 +50m 就抬到 50m
+     （只许把线放平，不许把它变陡）。出生点在第一个口前方 130m。 */
+/* 时钟口径（第一版实测的教训，见 work/flow-check.json）：一律续同样的秒数时，
+   实测四种脚本飞行员每道都要 11-19s，开局 12s + 续 7.6s => 100% 超时、平均只穿 3-4.5 道，
+   那不是紧张，是不可能。改成"快那一下多给一秒"：基础续时略低于中庸飞法每分钟的时间开销，
+   于是中庸飞法会慢慢失血，冲宽口那一下才回血，开伞对正只换分不换命。
+   A 收翼压杆实测 27.6 m/s（work/env-probe.json）；中庸滑翔 21.4 m/s 落在两条加成带之间。 */
+/* 第二轮调参（第一轮实测 work/flow-check.json）：段长 210/150 + 侧偏 90-115 => 线长 1973m、
+   段间转角最多 66°，实测平均 12.8 秒才到一道，十道要 128 秒；而续时抵不过耗时，
+   四种飞行员全部死在第 7-8 道（75-100% 超时）。密度太低是"体验一般"的第二根因：
+   参考片是"几秒一个目标"，而这里每道之间要飞十几秒的空窗。
+   段长压到 150/110、侧偏压到 58-74（线长约 1420m、最大转角 ~25°），时钟按新节奏重定：
+   基础续时 6.2s 略低于中庸飞法的每道耗时（会慢慢失血），冲宽口那一下多续 2.8s 才回血，
+   开伞对正只换分不换命。竖管（TUBE）口径完全不动，M0 历史读数仍可比。 */
+const FLOW={GATES:10, LEG_LONG:150, LEG_SHORT:110, AMP:[36,46,38,48,40], GRAD:5.3*G2R,
+/* 时钟定标（work/clock-sweep-flow.json：CLOCK 13/15/17 × BONUS 5.0/5.4/5.8 九格）：
+   选 15/5.4 —— 交替型(dive)完成 83%、红区 12%；单一形态(M2)完成 8%；一直开伞第 3.4 道断表；
+   一直收翼完成 92% 但分低 18%。CLOCK 13 会让「开局飞到第一口」那 5.7 秒就掉进红区（玩家还没
+   做错任何事就先看到告急），CLOCK 17 + BONUS 5.8 又让交替型 100% 跑完、红区 4%（那是散步）。 */
+  RING:30, NARROW:{1:12,3:12,5:11,7:12,9:13}, CLOCK:15, CLOCK_MAX:22, BONUS:5.4,
+  FAST_TIME:2.6, UNLOCK:8, S_FAST:2, S_SLOW:3,
+  WALL_R:54, FAST_MIN:22, FAST_X:1.7, NARROW_X:1.8, NARROW_BASE:90};
+/* 赛道的时限/口数口径抽成一个函数：竖管与闸门链共用同一条 HUD、同一条名次、同一段文案。 */
+function course(){ return st.tubeShape==='flow'? FLOW : TUBE; }
+function buildFlow(){
+  const dir=-0.55+prand(1201)*1.1;                 /* 走廊主轴：固定种子，同一台设备同一条线 */
+  const fx=Math.sin(dir), fz=Math.cos(dir), lx=Math.cos(dir), lz=-Math.sin(dir);
+  st.tubeCenter=null;                              /* 横向赛道没有兜底圆柱：不该被管壁挡 */
+  const total=(FLOW.GATES/2)*(FLOW.LEG_LONG+FLOW.LEG_SHORT);
+  const ox=-fx*total*0.5, oz=-fz*total*0.5;
+  const pts=[]; let cum=0;
+  for(let i=0;i<FLOW.GATES;i++){
+    if(i>0) cum += (i%2===1)? FLOW.LEG_SHORT : FLOW.LEG_LONG;   /* 偶数→奇数=短段(去弯)，奇数→偶数=长段(回轴) */
+    const k=Math.floor(i/2), side=(k%2===0)? 1 : -1;
+    pts.push({x:ox+fx*cum+lx*(i%2===1? side*FLOW.AMP[k] : 0),
+              z:oz+fz*cum+lz*(i%2===1? side*FLOW.AMP[k] : 0)});
+  }
+  let groundTop=0;
+  for(let s=0;s<=48;s++){ const q=s/48*total;
+    groundTop=Math.max(groundTop, terrainH(ox+fx*q, oz+fz*q)); }
+  const top=Math.max(groundTop+155, terrainH(pts[0].x,pts[0].z)+155);
+  let drop=0; st.rings=[]; let prev={x:ox,z:oz};
+  for(let i=0;i<FLOW.GATES;i++){
+    if(i>0) drop += ((i%2===1)? FLOW.LEG_SHORT : FLOW.LEG_LONG)*Math.tan(FLOW.GRAD);
+    const nr = FLOW.NARROW[i]!==undefined? FLOW.NARROW[i] : FLOW.RING;
+    const y=Math.max(top-drop, terrainH(pts[i].x,pts[i].z)+50);
+    const g={x:pts[i].x, y:y, z:pts[i].z, r:nr, idx:i, got:0,
+      narrow:(nr!==FLOW.RING)?1:0, wide:(nr===FLOW.RING)?1:0};
+    /* 口朝向 = 进近方向（上一口 → 这一口），与竖管、自由航线同一条规矩（ADR 0009 第 1 条） */
+    g.azim = Math.atan2(g.x-prev.x, g.z-prev.z);
+    st.rings.push(g); prev=g;
+  }
+  /* 出生：第一个口前方 130m、高出 16m ⇒ 开局正面看见圆口，约 6 秒内发生第一次穿过 */
+  const dir0=Math.atan2(pts[0].x-ox, pts[0].z-oz);
+  const sx=pts[0].x-Math.sin(dir0)*130, sz=pts[0].z-Math.cos(dir0)*130;
+  st.start={x:sx, z:sz, y:Math.max(st.rings[0].y+16, terrainH(sx,sz)+62), yaw:dir0};
+  /* 走廊里的岩柱一律清掉：随机撒的柱子有几座会落在口跟前，那不是"紧张"，是"看不见就能撞上的墙"。
+     口两侧各留两根门柱（在洞外 r+18 与 r+34），它们才是可以擦碰的建筑。 */
+  st.rocks=st.rocks.filter(r=>{
+    for(const p of st.rings) if(Math.hypot(r.x-p.x, r.z-p.z) < r.rad+112) return false;
+    return true; });
+  const towers=[];
+  for(const g of st.rings){
+    const nx=Math.sin(g.azim), nz=Math.cos(g.azim);
+    for(const s of [-1,1]){
+      const tx=g.x-nz*s*(g.r+18), tz=g.z+nx*s*(g.r+18);
+      const base=terrainH(tx,tz);
+      towers.push({x:tx,z:tz,base:base,h:(g.y-base)+34,rad:8.5,yaw:g.azim,v:1});
+      const tx2=g.x-nz*s*(g.r+40), tz2=g.z+nx*s*(g.r+40);
+      const b2=terrainH(tx2,tz2);
+      towers.push({x:tx2,z:tz2,base:b2,h:(g.y-b2)+30,rad:7.5,yaw:g.azim,v:2});
+    }
+  }
+  st.rocks=st.rocks.concat(towers);
+  st.routeEnd=null; st.routeNodes=null;
+}
+function buildTube(){
+  const tx=(prand(901)*2-1)*WORLD*0.20, tz=(prand(903)*2-1)*WORLD*0.20;
+  /* 底高取管道占地范围内的地形最高点：塔里的地面不是平的。按中心点定底时，
+     底口可能长在坡里，最后一口就变成"看不见就能撞上的地面"。 */
+  let ground=terrainH(tx,tz);
+  for(let i=0;i<24;i++){ const a=i*Math.PI/12, rr=TUBE.R-14;
+    ground=Math.max(ground, terrainH(tx+Math.sin(a)*rr, tz+Math.cos(a)*rr)); }
+  const top=ground+TUBE.TOP;
+  st.tubeCenter={x:tx,z:tz,y:ground,R:TUBE.R,RC:TUBE.RC,top:top};
+  /* 墙：16 座高塔沿半径 186 排成一圈（塔间空隙约 72m），看起来就是一根竖管；
+     碰撞面是半径 172 的圆柱面，落在塔列内侧，所以"看到墙"和"撞到墙"是同一件事。 */
+  const walls=[];
+  for(let i=0;i<TUBE.N;i++){
+    const a=i*2*Math.PI/TUBE.N+0.2;
+    const x=tx+Math.sin(a)*TUBE.RT, z=tz+Math.cos(a)*TUBE.RT;
+    walls.push({x,z,base:ground-14,h:top-ground+40+prand(911+i)*46,rad:17+prand(915+i)*8,yaw:a,v:1});
+  }
+  /* 管道内部要清空：buildRocks 的 22 对岩柱与 22 座石峰是全世界随机撒的，
+     有几座会正好落在管子中间——那不是"紧张"，那是"看不见就能撞上的墙"。 */
+  st.rocks=st.rocks.filter(r=>Math.hypot(r.x-tx,r.z-tz) > TUBE.R+30).concat(walls);
+  /* 口：沿螺旋每 60° 一个、每级降 15m，共 10 口 = 150m 下降，最后一口离底约 90m，正好接落地兑现。
+     窄口递进收窄（第 4/7/10 口：22 → 18 → 14m vs 常规 26m）：穿它要先拉杆减速对正，这是"减速"
+     那一拍的任务化版本，代价是减速把这一段从 5s 拉到 8s，倒计时追得更紧。
+     高潮放在最后一口而不是中间：第一版窄口在 5/9 口，实测玩家在最难的两口之后还有 5 口
+     "常规口"，收束感是散的；改成 4/7/10 之后越往下越紧，最后一下是收口。 */
+  st.rings=[];
+  const a0=0.2-TUBE.STEP;
+  const spawn={x:tx+Math.sin(a0)*TUBE.RG, z:tz+Math.cos(a0)*TUBE.RG, y:top+18};
+  let prev=spawn;
+  for(let i=0;i<TUBE.GATES;i++){
+    const a=i*TUBE.STEP+0.2;
+    const nr=TUBE.NARROW[i]!==undefined? TUBE.NARROW[i] : TUBE.RING;
+    const g={x:tx+Math.sin(a)*TUBE.RG, y:top-i*TUBE.DROP, z:tz+Math.cos(a)*TUBE.RG,
+      r:nr, idx:i, got:0, narrow:(nr!==TUBE.RING)?1:0};
+    /* 口朝向 = 进近方向（上一口 → 这一口），和自由航线共用同一条规则（ADR 0009 第 1 条）。
+       第一版这里写成了"指向下一口"，于是盘面相对实际来流斜了 45°+：
+       飞行员朝环心飞，却在离环心 59m 处就"穿过"了平面——判定永远命不中，而画面看着完全正常。
+       这正是"平的圈"那一类 bug 的竖管版本：看到的那个洞必须就是判的那个洞。 */
+    g.azim = Math.atan2(g.x-prev.x, g.z-prev.z);
+    st.rings.push(g); prev=g;
+  }
+  /* 出生：第一口前方 60°、高出 18m，开局就正面看见圆口，整条螺旋在眼前往下展开。 */
+  st.start={x:spawn.x, z:spawn.z, y:spawn.y,
+    yaw:Math.atan2(st.rings[0].x-spawn.x, st.rings[0].z-spawn.z)};
+  st.routeEnd=null; st.routeNodes=null;
+}
+function buildRoute(){
+  st.rings=[]; let prev=null; const nodes=[];
+  for(let i=0;i<26;i++){ const n=routeNode(i,prev); nodes.push(n);
+    st.rings.push(ringMeta(ringFromNode(n,i),n,prev||n,i)); prev=n; }
+  st.routeEnd=prev; st.routeNodes=nodes;
+  /* 出生点贴着航线起点，第一个环就在前方——"要做什么"不该靠玩家自己猜 */
+  const first=st.rings[0];
+  first.r=Math.max(first.r,44);   /* 教学环再放大一档：第一次命中要落在 8 秒以内 */
+  /* 出生朝向 = 航线在第一个环的"出航线"（指向第二个环）。
+     旧实现用的是航线末段的方向（prev 已经是第 26 个节点），出生朝向和第一个环毫无关系，
+     于是开局要么环在正后方要么斜着 90°——"不知道要做什么"的第一半是这么来的。 */
+  const n1=nodes[1]||nodes[0];
+  const dir0=Math.atan2(n1.x-first.x, n1.z-first.z);
+  first.azim=dir0;   /* 第一环的口朝向"出生 → 第一环 → 第二环"这条线：开局就正面看见圆口 */
+  /* 出生点离第一环约 120m、高出 18m：约等于配平下滑角能直接穿到的位置，
+     开局 6 秒内会自然发生第一次穿环——玩家先看到得分，再被告知为什么得分。 */
+  st.start={x:Math.max(-WORLD*0.44,Math.min(WORLD*0.44, first.x-Math.sin(dir0)*120)),
+            z:Math.max(-WORLD*0.44,Math.min(WORLD*0.44, first.z-Math.cos(dir0)*120)),
+            yaw:dir0, y:Math.max(terrainH(first.x,first.z)+90, first.y+18)};
+}
+function extendRoute(){   /* 穿完一个环就往前续一段，航线不会"飞完就没目标了" */
+  if(st.tube) return;     /* 竖管赛道是有限段：穿完 8 口就该去落地兑现，不该无限续 */
+  const prev=st.routeEnd; if(!prev) return;
+  const i=st.rings.length, n=routeNode(i,prev);
+  st.rings.push(ringMeta(ringFromNode(n,i),n,prev,i)); st.routeEnd=n;
+}
+/* 气流剖面：半径内 65% 是"平台区"（满强度），越过 65% 才平滑衰减。
+   旧剖面是线性衰减，玩家在柱心盘旋时平均只拿到约 0.5 的强度，
+   净爬升被沉降吃掉，"进气流就上升"这件事读不出来。 */
+function thermalK(th,d,hz){
+  const e=Math.max(0,Math.min(1,(d/th.r-0.65)/0.35));
+  return (1-e*e*(3-2*e))*(1-hz*0.32);
+}
+function windAt(p,t){
+  let wy=0, wx=Math.sin(t*0.06)*1.6, wz=Math.cos(t*0.05)*1.4;
+  for(const th of st.thermals){
+    const dx=p[0]-th.x, dz=p[2]-th.z, d=Math.hypot(dx,dz);
+    if(d<th.r && p[1]>th.base && p[1]<th.base+th.h){
+      const k=thermalK(th, d, (p[1]-th.base)/th.h);
+      wy += th.s*k*(0.86+0.14*Math.sin(t*1.6+th.ph));
+      wx += th.s*k*0.16;
+    }
+  }
+  return [wx,wy,wz];
+}
+function clCurve(aoa){
+  if(aoa>=AOA_STALL){ const over=(aoa-AOA_STALL)/0.55; return Math.max(0.55, CL_MAX*(1-0.85*over)); }
+  return Math.max(-0.9, CL_SLOPE*aoa);
+}
+/* 软着陆窗口：空速、坡度、沉降、俯仰四项同时满足才算把高度兑现成分数。
+   上限从 18.6 提到 19.6：满拉杆的实测稳态空速 18.1 m/s，余量只有 0.5 m/s，一阵 1.6 m/s 的
+   侧风就能把拉杆落地判成坠地（配平仍是 21 m/s，所以拉杆依旧是必要条件）。
+   坡度阈值从 0.42 提到 0.50 rad（28.6°）：tau=140ms 时改平要约 1.2s 才到位，旧阈值等于要求
+   玩家提前两秒放弃转向——试玩里的落地总是坠地是这么来的。
+   判分与提示共用这一处，改一次两边同步（ADR 0007 的速度/窗口耦合仍然成立）。 */
+function landState(air){
+  if(Math.abs(st.roll)>0.50) return {ok:0, why:'坡度未改平 · 按空格'};
+  if(air>19.6) return {ok:0, why:'太快 · 拉杆减速'};
+  if(air<9) return {ok:0, why:'太慢 · 松一点拉杆'};
+  if(st.sink>=2.6) return {ok:0, why:'沉得太快 · 拉杆'};
+  if(st.pitch<-0.14||st.pitch>0.45) return {ok:0, why:'姿态不对 · 轻拉杆'};
+  return {ok:1, why:'就绪'};
+}
+function step(dt,t){
+  const m=modelMatrix(st.pos[0],st.pos[1],st.pos[2],1,1,1,st.yaw,st.pitch,st.roll);
+  const fwd=[m[8],m[9],m[10]], up=[m[4],m[5],m[6]];
+  const wind=windAt(st.pos,t);
+  const vr=[st.vel[0]-wind[0], st.vel[1]-wind[1], st.vel[2]-wind[2]];
+  const air=Math.hypot(vr[0],vr[1],vr[2])||0.001;
+  const vh=[vr[0]/air, vr[1]/air, vr[2]/air];
+  const aoa=Math.max(-1,Math.min(1,Math.asin(Math.max(-1,Math.min(1,-(vh[0]*up[0]+vh[1]*up[1]+vh[2]*up[2]))))));
+  const cl=clCurve(aoa);
+  /* 形态：morph 0=收翼（飞翼装 · 小面积 · 快 · 陡 · 转弯半径大）、1=开伞（滑翔伞 · 大面积 · 慢 · 浅 · 转得紧）。
+     morphA 是一阶滞后之后的实际值：开伞瞬间升力要翻 2.6 倍，摊在 0.38s 上才像"拉起"，
+     摊在一帧里就是弹射。速度→高度的那次交换不需要额外写代码：面积一大，升力自然超过重力，
+     攒下来的速度就变成一次抬升 —— 那正是参考里"开伞把俯冲攒的速度换成滑翔"的那件事。 */
+  st.morphA += (st.morph - st.morphA)*Math.min(1, dt/MODE.TAU);
+  if(st.modeFeature) st.tuckT += (1-st.morphA)*dt;
+  /* 非形态档必须是 area=1、dragX=1 —— 也就是 ADR 0007 那台基线飞机。
+     写成"两个形态加权平均"会把对照档也拉到收翼的物理上（实测 M0 穿口从 7.6 掉到 1、
+     超时 100%），那不是对照，那是把基线改了。 */
+  const area = st.modeFeature? MODE.TUCK.area + (MODE.CAN.area-MODE.TUCK.area)*st.morphA : 1;
+  const dragX = st.modeFeature? MODE.TUCK.dragX + (MODE.CAN.dragX-MODE.TUCK.dragX)*st.morphA : 1;
+  const Sm = S*area;
+  const rho=RHO0*Math.exp(-Math.max(0,st.pos[1])/HSCALE);
+  const q=0.5*rho*air*air;
+  const lift=Math.max(0,q*Sm*cl), drag=q*Sm*(cd0*dragX+kInd*cl*cl) + (st.stalled?q*Sm*0.18:0)
+    + (flare>0||pitchCmd>0.8 ? q*Sm*FLARE_DRAG : 0);   /* 着陆段的拉杆是耗能动作，不是慢速巡航 */
+  /* 升力必须垂直于相对气流：lf = up - (up·vh)vh。
+     注意 up·vh 在正常巡航时是负值（= -sinα），不能做正数截断，
+     否则升力会退化成沿机身轴向，水平方向多出一个"假阻力"，
+     导致下滑角被压到 16° 左右、沉降率比升阻比理论值高一倍多。 */
+  const dot=up[0]*vh[0]+up[1]*vh[1]+up[2]*vh[2];
+  let lf=[up[0]-vh[0]*dot, up[1]-vh[1]*dot, up[2]-vh[2]*dot];
+  let ll=Math.hypot(lf[0],lf[1],lf[2]);
+  if(ll<1e-3){ lf=[up[0]-vh[0]*(vh[1]<0?-1:1), 0, 0]; ll=Math.hypot(lf[0],lf[1],lf[2])||1; }
+  lf=[lf[0]/ll,lf[1]/ll,lf[2]/ll];
+  const ax=(lf[0]*lift - vh[0]*drag)/M;
+  const ay=(lf[1]*lift - vh[1]*drag)/M - G;
+  const az=(lf[2]*lift - vh[2]*drag)/M;
+  st.vel[0]+=ax*dt; st.vel[1]+=ay*dt; st.vel[2]+=az*dt;
+  const p0x=st.pos[0], p0y=st.pos[1], p0z=st.pos[2];
+  st.pos[0]+=st.vel[0]*dt; st.pos[1]+=st.vel[1]*dt; st.pos[2]+=st.vel[2]*dt;
+  /* 岩柱：擦到会明显掉速并被推开，但不至于判死。
+     不做致命碰撞，是为了不把"坠毁率"这个指标污染成地形运气；
+     代价仍然存在，所以穿窄缝是有取舍的选择而不是白捡的风景线。 */
+  st.brush=Math.max(0,st.brush-dt);
+  for(const r of st.rocks){
+    const dx=st.pos[0]-r.x, dz=st.pos[2]-r.z, d=Math.hypot(dx,dz);
+    if(st.pos[1]>r.base+2 && st.pos[1]<r.base+r.h && d<r.rad*1.06){
+      const k=(r.rad*1.06-d+0.5)/(d||1);
+      if(d<0.4){ st.pos[0]+=r.rad*1.06; } else { st.pos[0]+=dx*k; st.pos[2]+=dz*k; }
+      if(st.brush<=0){ st.brush=0.9; st.vel[0]*=0.55; st.vel[1]*=0.6; st.vel[2]*=0.55;
+        if(st.tube && st.streak>0){ st.streak=0; toast('擦碰岩壁 · 掉速 · 连击中断'); }
+        else toast('擦碰岩壁 · 掉速'); }
+    }
+  }
+  /* 竖管的兜底墙 = 半径 RC 的圆柱面：挡回来并掉速 18%。
+     真正的参照物是塔列（半径 186 的 16 座塔，塔径 9–13，它们也在碰撞表里）。
+     不判死是刻意的——坠地率是主护栏指标（ADR 0007 第 6 条同一理由）；
+     掉速也不是白罚：速度一掉，倒计时就追不上下一个口，张力来自"来不及"而不是"被惩罚"。 */
+  if(st.tube && st.tubeCenter){
+    const tc=st.tubeCenter, wx=st.pos[0]-tc.x, wz=st.pos[2]-tc.z, wd=Math.hypot(wx,wz);
+    if(wd>TUBE.RC && st.pos[1]>tc.y-16 && st.pos[1]<tc.top+70){
+      const k=TUBE.RC/wd;
+      st.pos[0]=tc.x+wx*k; st.pos[2]=tc.z+wz*k;
+      if(st.brush<=0){ st.brush=0.9; st.vel[0]*=0.86; st.vel[1]*=0.9; st.vel[2]*=0.86;
+        /* 只罚掉速，不断连击：掉速已经让倒计时追不上下一个口，等于已经付过一次。
+           连击只由"没穿中口"中断，这样它衡量的是穿口的连续性，而不是有没有贴到墙。 */
+        toast('擦碰管壁 · 掉速 · 抢回速度就能续上时间'); }
+    }
+  }
+  /* 穿缝判定：位于两柱之间、且贴近缝口平面 */
+  for(const gt of st.gates){
+    if(gt.got) continue;
+    const dx=st.pos[0]-gt.x, dz=st.pos[2]-gt.z;
+    const along=dx*gt.ax+dz*gt.az, cross=dx*gt.nx+dz*gt.nz;
+    if(Math.abs(cross)<gt.half*0.82 && Math.abs(along)<24 && Math.abs(st.pos[1]-gt.y)<72){
+      gt.got=true; const pts=Math.round(90*(1+air/26)); st.score+=pts; toast('穿缝 +'+pts);
+    }
+  }
+  /* 姿态：输入经一阶滞后滤波（tau = 飞控响应延迟），
+     再叠加静稳定性：机翼向"飞行路径角 + 配平迎角"自对齐（weight-shift trim） */
+  const alpha = dt/(dt+st.tau);
+  /* 俯仰指令 = 姿态角（相对地平线），经一阶滞后滤波：tau 就是"飞控响应延迟"。
+     迎角由 姿态 - 飞行路径角 自然涌现，因此速度/升力自配平（真实滑翔翼行为）。 */
+  /* 配平模型：机翼自动保持"升力=重力"所需的迎角（配平速度），玩家输入在其上做 ±7° 微调，
+     并经 tau 一阶滞后 => 三个延迟档位改变的是指令跟随的锐度，而不是速度本身。 */
+  const gamma = Math.asin(Math.max(-1,Math.min(1, vr[1]/air)));
+  /* 配平迎角 = 巡航迎角 + 玩家微调（幅度按载荷因子标定）+ 速度稳定反馈（超速则抬头换势能）
+     + 速度变化率的超前项：抑制速度的长周期摆动（phugoid），
+     使下降率读数稳定，也让拉杆换高度成为一次性动作而不是来回晃。
+     注意：tau 仍然只决定"输入→姿态"的一阶滞后，本项不改变飞控延迟档位。 */
+  airRate += ((air - airPrev)/Math.max(1e-3,dt) - airRate)*Math.min(1,dt*8);
+  airPrev = air;
+  /* 载荷因子补偿：坡度 φ 需要升力 = 重力/cosφ（γ 很小，忽略）。
+     本机翼的"有效迎角"是姿态迎角在垂直于相对气流平面上的投影，约为 α·cosφ，
+     所以姿态迎角要补两个 cosφ：α_指令 = 配平迎角/cos²φ。
+     不补这一项时升力缺口靠"俯冲加速"补齐：52° 坡把速度顶到约 27 m/s，
+     转弯半径 ≈ 57m，会绕出气流柱的满强度区，绕圈换高度不成立；
+     补上之后速度回到配平附近，转弯半径 ≈ 35m，盘旋留在柱心，代价是盘旋沉降约 1.5 倍。
+     平飞（坡度 0）时该项等于 1，静风标定与三档升阻比的可比性不受影响。 */
+  const bankCL = 1/Math.max(0.45, Math.cos(st.roll));
+  /* 配平目标只跟着面积走一次：配平速度 = V_TRIM/√面积，配平迎角与拉杆权限不变。
+     为什么迎角不能再除一次面积：升力 = q·S·面积·CL_SLOPE·迎角。要让升力在 v_trim 处等于重力，
+     面积已经由 q（也就是速度）补掉了，迎角必须停在 AOA_CRUISE。上一版把迎角也除以面积，
+     两次补偿正好抵消 ⇒ 升力曲线退回基线 ⇒ 收翼的配平速度实测只有 16.4 m/s（不是 28.3），
+     "收翼=快"这个因子当场失效（work/mode-check.json）。
+     拉杆权限同样保持 A_PITCH：满拉杆的迎角幅度是同一个数，两个形态的"拉杆有多硬"等价，
+     差的只是拉杆之后能到什么速度。 */
+  const vTrim = V_TRIM/Math.sqrt(area), aoaTrim = AOA_CRUISE, aPitch = A_PITCH;
+  /* 速度稳定回路跟着翼面面积走：这台飞机没有水平尾翼，"速度稳不稳"完全由 K_SPD/K_LEAD 这条
+     回路扮演，所以翼面越小它就应该越松。不跟着改的后果实测过（work/tube-mode-trace.mjs）：
+     收翼的 vTrim=29 会把 23 m/s 判成"偏慢"并自动低头，玩家满拉杆也换不来一次抬升
+     （沉 12 m/s、沉降角 27°，两口就"错过"、倒计时清零）。那等于把参考片里最值钱的那一拍
+     ——开伞/拉杆把俯冲攒的速度换成高度——从飞控里删掉了。
+     非形态档保持 K_SPD/K_LEAD 原值，ADR 0007 的基线手感不动。 */
+  const kSpd = st.modeFeature? K_SPD*area : K_SPD, kLead = st.modeFeature? K_LEAD*area : K_LEAD;
+  const alphaCmd = aoaTrim*bankCL*bankCL + pitchCmd*aPitch + kSpd*(air - vTrim)/vTrim + kLead*airRate/vTrim;
+  /* 着陆段另给一个迎角上限。满拉杆在 0.34 的通用上限上会把速度几乎全换成爬升：
+     实测按 E 之后离地高度从 2m 回弹到 125m、进近拖到 34 秒，玩家看到的不是"我在降落"，
+     而是"它自己在那儿晃"。收紧上限 = 让拉杆主要耗速度而不是冲高，仍不失速。 */
+  const aCap = (flare>0 || pitchCmd>0.8) ? Math.min(0.34, FLARE_AOA_CAP) : 0.34;
+  /* 再加一条失速安全边界：坡度补偿最多 ×2.5（bankCL²），配平迎角 0.052 时就是 0.13，
+     再加满拉杆会顶进失速（0.24 rad）。对照档里这条线从不生效（最坏约 0.199），所以它只保护
+     大迎角工况，不改变 ADR 0007 的着陆段标定。 */
+  const capNow = Math.min(aCap, AOA_STALL*0.86);
+  st.att += (Math.max(-0.10,Math.min(capNow,alphaCmd)) - st.att)*alpha;
+  if(st.stalled) st.att += -3*G2R*dt;
+  st.pitch = Math.max(-60*G2R, Math.min(60*G2R, gamma + st.att));
+  /* 坡度权限 52°（钳制 66°）：盘旋换高度时实际速度约 25–27 m/s，
+     45° 坡的转弯半径约 68m 会绕出气流柱的有效区，绕圈爬升不成立。 */
+  st.rollS += (rollCmd*52*G2R - st.rollS)*alpha;
+  st.roll  += (st.rollS - st.roll)*Math.min(1, dt*9);
+  st.roll  = Math.max(-66*G2R, Math.min(66*G2R, st.roll));
+  /* 机头随气流方向自对齐（weathervane）；盘旋向心力由倾斜的升力提供 */
+  const heading=Math.atan2(vr[0],vr[2]);
+  let dAng=heading-st.yaw; dAng=Math.atan2(Math.sin(dAng),Math.cos(dAng));
+  st.yaw += dAng*Math.min(1,dt*6);
+  /* 失速 */
+  /* 失速速度按当前翼面面积算：收翼的面积只有 0.55 ⇒ 失速 12.1 m/s（基线 9.0）。
+     用 S 而不是 Sm 的话，收翼"永远不失速"，而实际上它只是没有失速旗标 ——
+     那会让"收翼也能慢到对正窄口"读成可能，形态差异被抹平。非形态档 Sm=S，口径不变。 */
+  const vStall=Math.sqrt(2*M*G/(rho*Sm*CL_MAX));
+  st.stalled = air < vStall*0.98;
+  /* 边界软墙 */
+  const lim=WORLD*0.46;
+  for(const i of [0,2]) if(Math.abs(st.pos[i])>lim){ st.pos[i]=Math.sign(st.pos[i])*lim; st.vel[i]*=-0.3; }
+  /* 状态量 */
+  st.air=air; st.aoa=aoa; st.cl=cl; st.ld = lift>1 ? lift/Math.max(1e-3,drag) : 0;
+  st.sink = -st.vel[1]; st.agl = st.pos[1]-terrainH(st.pos[0],st.pos[2]);
+  /* 兑现按"进入着陆的那一刻"的高度记：E 的着陆模式，或近地满拉杆（按住 W、触屏拖满）都算进入。
+     用 pitchCmd 而不只是 flare，是为了让键盘与触屏两条输入路径口径一致。
+     不记拉杆期间的最高高度：拉杆换高度会把 45m 冲到 130m，那样"指令行说兑现 54 分、结算给 156 分"，
+     承诺与结果不一致；而且冲高白捡高分，等于奖励过早落地。 */
+  const committing = flare>0 || (pitchCmd>0.8 && st.agl<60);
+  if(committing){ if(!st.commitArmed){ st.commitArmed=1; st.flareAgl=Math.max(st.flareAgl||0, st.agl); } }
+  else st.commitArmed=0;
+  st.peak=Math.max(st.peak, st.agl);
+  /* 开伞抬升：开伞那一刻记下高度，之后取最高点。这就是参考片里"俯冲攒的速度换成一次抬升"
+     的那件事本身，也是形态是否值得按的最直接的机制证据（CSV 的 lift_m 列）。 */
+  if(st.morph && st.liftBase!=null) st.liftMax=Math.max(st.liftMax||0, st.pos[1]-st.liftBase);
+  st.trailT+=dt;
+  if(st.trailT>0.09){ st.trailT=0; st.trail.push([st.pos[0],st.pos[1],st.pos[2]]);
+    if(st.trail.length>44) st.trail.shift(); }
+  const inside=wind[1]>1.2;
+  if(inside){
+    st.thermalTime+=dt;
+    if(!st.thermalSeen){ st.thermalSeen=true; st.firstThermal=+((performance.now()-st.t0)/1000).toFixed(1);
+      toast('上升气流 · 带坡度盘旋可以爬升'); audioPing(); }
+    if(!st.wasInside) st.thermalEntries++;
+  }
+  st.wasInside=inside;
+  audioWind(inside? wind[1] : 0, st.air, st.modeFeature? st.morphA : null);
+  /* 穿环判定 = "本帧位移线段穿过环口盘面"。环所在平面是竖直的，法线就是进近方向 r.azim；
+     线段从上一帧位置到本帧位置，与平面求交，交点到环心的距离 < r 就算穿过。
+     旧口径是"沿飞行方向的短管 + 垂直偏移 < r"，等于要求几乎正对环心飞来：叠加
+     2 m/s 的沉降与 1–2s 的飞控延迟，30m 的环实际只有十几米可用——试玩里的
+     "圈难命中"一半是判定几何太苛刻，不是玩家操作差。
+     顺带记录擦环（过了盘面但偏出环口 1.55 倍以内）：这是可执行的失败反馈，
+     擦环率也比命中率更能说明"差多少"（下一轮的主看指标）。 */
+  for(const r of st.rings){
+    if(r.got) continue;
+    const az=r.azim!==undefined? r.azim : Math.atan2(st.pos[0]-r.x, st.pos[2]-r.z);
+    const nx=Math.sin(az), nz=Math.cos(az);
+    const s0=(p0x-r.x)*nx+(p0z-r.z)*nz, s1=(st.pos[0]-r.x)*nx+(st.pos[2]-r.z)*nz;
+    const dx=st.pos[0]-r.x, dy=st.pos[1]-r.y, dz=st.pos[2]-r.z;
+    let perp=null;
+    if((s0<0)!==(s1<0)){
+      const k=s0/(s0-s1);
+      perp=Math.hypot(p0x+(st.pos[0]-p0x)*k-r.x, p0y+(st.pos[1]-p0y)*k-r.y, p0z+(st.pos[2]-p0z)*k-r.z);
+    } else if(Math.abs(s1)<2.5 && Math.hypot(dx,dy,dz)<r.r){
+      perp=Math.hypot(dx,dy,dz);   /* 几乎平行于盘面擦过环口，也算穿过 */
+    }
+    if(perp!==null && perp<r.r){
+      r.got=true; st.ringHits++;
+      st.streak=(st.streak||0)+1; st.streakMax=Math.max(st.streakMax||0, st.streak);
+      /* 连击倍率只属于赛道档（C1 的定义之一就是"连击可累积"）。
+         两档的 score 不做跨档比较：比较的是重开率、≥60s、连击与自报紧张度。 */
+      const mult = st.tube? 1+Math.min(st.streak,course().UNLOCK)*0.25 : 1;
+      /* 空速进分：敢快就有分。窄口的奖励口径两档不同，这是 M1 的定义之一，不是顺手加的惩罚：
+         对照档（M0=C1）一律 ×1.5 —— 上一轮实测"减速贵而不必需"（work/course-check3.json：
+         全程俯冲 8.71 口 > 窄口不许俯冲 6.79 口），减速只是代价、没有回报，所以没人会做。
+         形态档（M1）把奖励改挂在"慢速穿过"上：≤20.5 m/s 才给 ×1.8，快了只给基础分并当场说明原因。
+         于是开伞不是一个更慢的按钮，而是一个有回报的动作 —— 玩性的缺口补在这里。
+         第一版写成"快穿只给 1x"，那是口径不公平：同一次高速穿窄口在形态档比对照档少 0.5x，
+         等于用计分表替玩家做了决定。现在两档基础都是 1.5，M1 慢速穿过才升到 1.8 ⇒ 纯增量，
+         对照档 M0 的历史读数（work/course-check3.json）仍然可比。 */
+      /* 闸门链（flow）把奖励分挂在两个形态各自的区间上，这是形态第一次有"兑现处"：
+         宽口 = 冲（≥22 m/s 才 ×1.7，收翼的配平速度 25.5 正好在里面）
+         窄口 = 对正（≤20.5 m/s 才 ×1.8，开伞的配平速度 17.4 正好在里面，且基距 90 分）
+         竖管（spiral）保持上一轮的口径不动：窄口 ≤20.5 才 ×1.8、其余一律 1.5，
+         这样 M0 的历史读数（work/course-check3.json）仍然可比。 */
+      let nx = r.narrow? TUBE.NARROW_X : 1, slowHit = 0, fastHit = 0, base = 50;
+      if(st.tubeShape==='flow'){
+        base = r.narrow? FLOW.NARROW_BASE : 50;
+        if(r.wide){ fastHit = air>=FLOW.FAST_MIN? 1:0; nx = fastHit? FLOW.FAST_X : 1;
+          if(fastHit) st.fastHits++; }
+        else { slowHit = air<=MODE.SLOW_MAX? 1:0; nx = slowHit? FLOW.NARROW_X : 1;
+          st.narrowHits++; if(slowHit) st.slowHits++; }
+      } else if(r.narrow && st.modeFeature){
+        slowHit = air<=MODE.SLOW_MAX ? 1 : 0;
+        nx = slowHit? MODE.SLOW_X : TUBE.NARROW_X;   /* 快穿仍吃对照档那份 1.5：慢速奖励是纯增量 */
+        st.narrowHits++; if(slowHit) st.slowHits++;
+      }
+      const pts=Math.round(base*(1+air/22)*mult*nx); st.score+=pts;
+      if(st.tube){
+        /* 闸门链的续时与计分同一条逻辑：只有"敢冲"才多续命。竖管（spiral）一律 BONUS，不动。 */
+        const give = (st.tubeShape==='flow' && fastHit)? FLOW.BONUS + FLOW.FAST_TIME : course().BONUS;
+        st.clock=Math.min(course().CLOCK_MAX, st.clock+give); st.clockWarn=0;
+        const tag = slowHit? ' · 慢速对正 ×'+(st.tubeShape==='flow'? FLOW.NARROW_X : MODE.SLOW_X).toFixed(1)
+          : fastHit? ' · 冲刺 ×'+FLOW.FAST_X.toFixed(1)+(st.tubeShape==='flow'? ' · 多续 '+FLOW.FAST_TIME+'s' : '')
+          : (st.tubeShape==='flow'
+              ? (r.wide? ' · 太慢 · 收翼冲过去才有 ×'+FLOW.FAST_X.toFixed(1)
+                       : ' · 太快 · 开伞对正才有 ×'+FLOW.NARROW_X.toFixed(1))
+              : (r.narrow&&st.modeFeature? ' · 太快 · 开伞慢一点才有加分' : ''));
+        toast('口 '+(r.idx+1)+(r.narrow?' · 窄口':'')+' 穿过 +'+pts+' · 连击 '+st.streak+
+          ' · ×'+mult.toFixed(2)+' · 续 '+give+'s'+tag);
+        audioPing(430+Math.min(st.streak,10)*72); st.flash=1;
+        if(st.streak>=course().UNLOCK && !st.unlock){ st.unlock=1;
+          toast('连击 '+st.streak+' · 飞翼套装解锁（翼面换色）'); audioPing(); }
+      } else toast('环 '+(r.idx+1)+' 穿过 +'+pts);
+      extendRoute();
+    } else {
+      if(perp!==null && perp<r.r*1.55 && r===targetRing && !r.grazed){
+        r.grazed=1; st.grazes++;
+        toast('擦环 · 偏出 '+Math.round(perp-r.r)+'m · 往环心飞'+(st.tube? ' · 连击中断' : ''));
+        if(st.tube) st.streak=0;
+      }
+      r.near = (s1<0 && Math.hypot(dx,dy,dz)<r.r*1.6)? 1 : 0;   /* 还在环口前方且已经对进 */
+    }
+  }
+  /* 闸门链的错过判定：没有管心可用，改成"沿盘面法线已经越过这道口 r+30m 还没穿中"。
+     必须先当过目标（tgtFor）才允许判错过，否则出生点相对后面几口的平面可能已经站在穿过那一侧，
+     开局就会误报错过（work/tube-diag2.mjs 是同一类 bug 的竖管版本）。 */
+  if(st.tubeShape==='flow'){
+    for(const r of st.rings){
+      if(r.got || r.skip || r.tgtFor===undefined) continue;
+      const nx=Math.sin(r.azim), nz=Math.cos(r.azim);
+      if((st.pos[0]-r.x)*nx+(st.pos[2]-r.z)*nz > r.r+30){ r.skip=1; st.streak=0;
+        toast('错过口 '+(r.idx+1)+' · 连击中断 · 时间不会续上'); }
+    }
+  }
+  /* 错过判定（只属于赛道档）：不能用"过了盘面"——环口是 26m 的洞，而判穿用的竖直平面是无限的，
+     出生点相对后面几口的平面本来就站在"穿过"那一侧，开局就会误报错过（work/tube-diag2.mjs）。
+     赛道的真实几何是螺旋：口沿管心每 72° 一级往下排，"错过"= 绕管心转过了这一口 31° 且已经低于口高。 */
+  if(st.tube && st.tubeCenter){
+    const tc=st.tubeCenter, ang=Math.atan2(st.pos[0]-tc.x, st.pos[2]-tc.z);
+    for(const r of st.rings){
+      if(r.got || r.skip) continue;
+      let dA=ang-Math.atan2(r.x-tc.x, r.z-tc.z); dA=Math.atan2(Math.sin(dA),Math.cos(dA));
+      if(dA>0.55 && st.pos[1]<r.y-6){ r.skip=1; st.streak=0;
+        toast('错过口 '+(r.idx+1)+' · 连击中断 · 时间不会续上'); }
+    }
+  }
+  /* 赛道倒计时：时间花完 = 这一把结束（不计坠地）。配平节奏每口净亏约 1.1s、
+     磨蹭每口只净亏约 0.1s，而每一次错过少 5.5s —— 倒计时的主惩罚是"错过"，不是"不够快"。 */
+  if(st.tube && st.alive && st.rings.every(r=>r.got||r.skip)) st.clockFrozen=1;   /* 赛道跑完：表不再催命 */
+  if(st.tube && st.alive && !st.clockFrozen){ st.clock-=dt;
+    if(st.clock<9 && !st.clockWarn){ st.clockWarn=1; audioPing(240); toast('时间告急 · 推杆加速抢下一个口'); }
+    /* 红区心跳：0.62s 一下、越缺时间音越高。告急不该只是一行红字。 */
+    if(st.clock<10){ st.beat-=dt; if(st.beat<=0){ st.beat=0.62; audioPing(206+Math.round((10-st.clock)*9)); } }
+    if(st.clock<=0){ st.timeout=1; endSession(false,'timeout'); return; } }
+  /* 接地判定 */
+  st.landReady = landState(air);
+  if(st.agl<=1.4 && st.alive) endSession(st.landReady.ok===1);
+
+}
+/* ============================================================
+   4. 输入
+   ============================================================ */
+let pitchCmd=0, rollCmd=0, flare=0, keys={};
+function markInput(){ if(st.alive&&current&&current.firstInput==null) current.firstInput=Math.round(performance.now()-st.t0); }
+/* 空格 = 改平归零：清掉俯仰/滚转输入并取消着陆模式。
+   新手最常见的卡点不是转不过去，而是想直飞却还挂在坡上——所以给一个明确的中立键。 */
+function levelOut(){ keys.w=keys.s=keys.a=keys.d=false; drag=null; flare=0; pitchCmd=0; rollCmd=0;
+  toast('改平 · 输入归零'); }
+/* F = 形态切换（收翼 ⇄ 开伞）。它是唯一一个"改变飞行性质"而不是"改变当前指令"的键：
+   俯仰与滚转都在同一个形态里微调，开伞换的是可飞范围本身。
+   非形态档按了也给一句提示，别让"按了没反应"被当成 bug（ADR 0008 的同一条教训）。 */
+function morphToggle(){
+  if(!st.modeFeature){ toast('这一局只有一个形态 · 没有开伞'); return; }
+  if(!st.alive) return;
+  st.morph = st.morph? 0 : 1; st.opens++;
+  st.morphFlash=1;
+  if(st.morph){ st.liftBase=st.pos[1]; st.liftMax=0; } else st.liftBase=null;
+  markInput();
+  toast(st.morph? ('开伞 · 伞翼张开 · '+st.air.toFixed(1)+' → '+MODE.V_CAN+' m/s · 把俯冲攒的速度换成一次抬升')
+                : ('收翼 · 翼面收成针 · '+st.air.toFixed(1)+' → '+MODE.V_TUCK+' m/s · 抢时间与冲宽口'));
+  audioPing(st.morph? 520 : 300);
+}
+let targetRing=null, mkBuf='', mkTherm=null, mkTarget=null, mkAlign=0, mkSide=0;
+/* 目标在正后方时 rel 在 ±180° 之间每帧翻符号：标记会从屏幕左边跳到右边，
+   指令从「压左边」翻成「压右边」，玩家收到的是一条噪声而不是指令。加滞回：
+   一旦定了一侧就保持，直到真的转到它前面（|rel|<2.2）才换。 */
+function turnSide(rel){ if(Math.abs(rel)>2.6) mkSide = mkSide || (rel>0? -1 : 1); else if(Math.abs(rel)<2.2) mkSide=0; return mkSide; }
+/* 下一个目标 = 最近的环（高度差按 0.5 折进距离，避免把"要爬 200m"的环选成目标）。
+   关键是**不掺朝向**：一旦把"前方优先"算进打分，玩家每转一度目标就可能换一个，
+   标记永远对在屏幕边上，等于一直在告诉玩家"再转一点"——那是最容易迷路的地方。
+   换目标要别的环明显更近（<60%）才生效，所以玩家能安心朝一个方向飞完这一段。 */
+/* 目标 = 航线上下一个还没穿的环（不是"离你最近的环"）。
+   按最近选有个致命副作用：一旦你从某个环旁边擦过去而没穿中，它会继续当选，
+   指引就把你往回送——试玩里的"飞了半天距离不减"是这个 bug，不是玩家操作差。
+   顺序目标的可读性在于：屏幕上永远只有一个环在亮，跟着它飞就是一条航线。 */
+function bearingRel(r){
+  let rel=Math.atan2(r.x-st.pos[0], r.z-st.pos[2]) - st.yaw;
+  return Math.atan2(Math.sin(rel), Math.cos(rel));
+}
+function pickTargetRing(){
+  for(const r of st.rings){
+    if(r.got || r.skip) continue;
+    /* 已经被落下的环：在你侧后方且不在环口附近，就别再喊"回头穿它" */
+    const hd=Math.hypot(r.x-st.pos[0], r.z-st.pos[2]);
+    /* "已经落下"要同时满足：在你侧后方、已经飞远（>260m）、且在远离它。
+       只按方位角判会级联：你转弯时后面一串环依次变成"侧后方"，指引在 2 秒内把整条航线清空，
+       最后只剩最远的那个环当目标——这就是试玩里"目标看起来永远到不了"。 */
+    if(hd>260 && Math.abs(bearingRel(r))>1.78 && r.tgtFor!==undefined && (performance.now()-r.tgtFor)>1500){ r.skip=1; continue; }
+    r.tgtFor=performance.now();
+    targetRing=r; return r;
+  }
+  /* 全穿完/全落下：续一段再接上。只在"最后一个环已经穿过"时才续，
+     否则最后一环刚被 skip 就会每帧续一段、航线无限长。 */
+  const last=st.rings[st.rings.length-1];
+  if(last && !last.got){ targetRing=last; return last; }
+  if(st.tube){ targetRing=null; return null; }   /* 赛道穿完：剩下的事是回填高度或落地兑现 */
+  extendRoute();
+  const r=st.rings[st.rings.length-1]; targetRing=r; return r;
+}
+/* 世界点投影到屏幕；在相机背后或太far则返回 null */
+function projectPoint(p){
+  if(!mv) return null;
+  const cw=mv[3]*p[0]+mv[7]*p[1]+mv[11]*p[2]+mv[15];
+  if(cw<=0.01) return null;
+  const cx=mv[0]*p[0]+mv[4]*p[1]+mv[8]*p[2]+mv[12];
+  const cy=mv[1]*p[0]+mv[5]*p[1]+mv[9]*p[2]+mv[13];
+  return {x:(cx/cw*0.5+0.5)*innerWidth, y:(1-(cy/cw*0.5+0.5))*innerHeight};
+}
+/* 标记：贴边时不许压在 HUD 的读数上（按面板实际外框算，移动端换行也算进去） */
+function addMarker(sp, cls, label){
+  const m=44;
+  sp.x=Math.max(m,Math.min(innerWidth-m,sp.x)); sp.y=Math.max(m,Math.min(innerHeight-m,sp.y));
+  const hb=document.getElementById('hud').getBoundingClientRect();
+  if(sp.x<hb.right+12 && sp.y<hb.bottom+12){
+    const below=hb.bottom+26;
+    sp.y=below<=innerHeight-m ? below : sp.y;
+    if(sp.y<hb.bottom+12) sp.x=hb.right+34;
+    sp.x=Math.max(m,Math.min(innerWidth-m,sp.x));
+  }
+  mkBuf+='<div class="'+cls+'" style="left:'+sp.x.toFixed(0)+'px;top:'+sp.y.toFixed(0)+'px">'+label+'</div>';
+}
+/* 目标在屏幕外时按方位角贴边，玩家不会失去方向感；两类标记贴在不同高度，避免叠在一起 */
+function edgePoint(dx,dz,ySide,yBehind,sideHint){
+  let rel=Math.atan2(dx,dz)-st.yaw; rel=Math.atan2(Math.sin(rel),Math.cos(rel));
+  /* 贴边标记落在哪一侧要和屏幕一致：rel>0 的目标在屏幕左侧（实测）。正后方时用
+     turnSide 定的那一侧，让它变成可执行的「往这边转」，而不是屏幕中间一个点。 */
+  const sd = sideHint!==undefined ? sideHint : (rel>0? -1 : 1);
+  return Math.abs(rel)>2.2 ? {sp:{x:innerWidth*(sd<0?0.07:0.93), y:innerHeight*yBehind}, behind:true}
+                           : {sp:{x:innerWidth*(rel>0?0.07:0.93), y:innerHeight*ySide}, behind:false};
+}
+function paintMarkers(){
+  const el=document.getElementById('marks'); if(!el) return;
+  mkBuf='';
+  if(st.alive){
+    /* 预测航迹：按当前空速/坡度/沉降做协调转弯外推 2.4s（不含气流与风）。
+       只在真的压坡时画：直飞时它和屏幕中心的青线重合，重复画只会糊屏。
+       它回答的是我这样压坡会去哪儿，是因果提示而不是导航精度。 */
+    if(!st.stalled && st.air>6 && Math.abs(st.roll)>0.05){
+      const wr=Math.min(0.9, 9.81*Math.tan(Math.abs(st.roll))/Math.max(6,st.air)) * (st.roll>0? -1 : 1);
+      let hy=st.yaw, px=st.pos[0], py=st.pos[1], pz=st.pos[2];
+      for(let i=1;i<=8;i++){
+        const sd2=0.30; hy+=wr*sd2; const dd=st.air*sd2;
+        px+=Math.sin(hy)*dd; pz+=Math.cos(hy)*dd; py-=st.sink*sd2;
+        const sp=projectPoint([px,py,pz]); if(!sp) break;
+        mkBuf+='<div class="path" style="left:'+sp.x.toFixed(0)+'px;top:'+sp.y.toFixed(0)+'px;opacity:'+
+          (0.7*(1-i/9)).toFixed(2)+'"></div>';
+      }
+    }
+    if(mkTherm){
+      let sp=projectPoint(mkTherm.p), label='气流 ↑';
+      if(!sp){ const e=edgePoint(mkTherm.dx,mkTherm.dz,0.58,0.86); sp=e.sp;
+        if(e.behind) label='气流 · 正后方'; }
+      addMarker(sp, mkTherm.cls, label);
+    }
+    if(mkTarget){
+      const dx=mkTarget.x-st.pos[0], dz=mkTarget.z-st.pos[2];
+      let rel=Math.atan2(dx,dz)-st.yaw; rel=Math.atan2(Math.sin(rel),Math.cos(rel));
+      const sd=turnSide(rel);   /* -1 = 往屏幕左侧压坡（A），+1 = 右侧（D） */
+      const onScreen=!!projectPoint([mkTarget.x,mkTarget.y,mkTarget.z]);
+      const rn=(st.tube? '口 ' : '环 ')+(mkTarget.idx+1);
+      let sp=projectPoint([mkTarget.x,mkTarget.y,mkTarget.z]),
+          label=rn+' · '+Math.round(Math.hypot(dx,dz))+'m';
+      if(!sp){ const e=edgePoint(dx,dz,0.40,0.66, sd||(-1)); sp=e.sp;
+        if(e.behind) label = rn+' · '+(sd<0? '掉头往左' : '掉头往右'); }
+      /* 引导线：从屏幕中心（机头指的方向）连到目标标记，贴边时也画。
+         它回答「我该往哪儿压坡」，移动端不必读 HUD 也能跟住目标。 */
+      const cx=innerWidth/2, cy=innerHeight*0.52;
+      const vx=sp.x-cx, vy=sp.y-cy, L=Math.hypot(vx,vy);
+      if(L>34) mkBuf+='<div class="aim" style="left:'+cx.toFixed(0)+'px;top:'+cy.toFixed(0)+'px;'
+        +'width:'+Math.max(0,L-26).toFixed(0)+'px;transform:rotate('
+        +(Math.atan2(vy,vx)*180/Math.PI).toFixed(1)+'deg)"></div>';
+      if(onScreen) mkBuf+='<div class="cross" style="left:'+cx.toFixed(0)+'px;top:'+cy.toFixed(0)+'px"></div>';
+      addMarker(sp,'mk tgt',label);
+    }
+  }
+  el.innerHTML=mkBuf;
+}
+/* 气流音效：只有进入气流时才有低频嗡鸣，进第一次加一声提示音；不做背景音乐 */
+let AC=null, hum=null, humGain=null, muted=false;
+function audioInit(){
+  if(AC||muted) return;
+  try{
+    AC=new (window.AudioContext||window.webkitAudioContext)();
+    hum=AC.createOscillator(); hum.type='sine'; hum.frequency.value=98;
+    const lp=AC.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=380;
+    humGain=AC.createGain(); humGain.gain.value=0;
+    hum.connect(lp); lp.connect(humGain); humGain.connect(AC.destination); hum.start();
+  }catch(_){ AC=null; }
+}
+function audioWind(v,air,morphA){ if(!AC||!humGain) return;
+  /* 风声跟着空速走：收翼顶到 25 m/s 时明显比开伞 17 m/s 尖、响；开伞那一刻音高往下掉。
+     这是形态的第四个屏幕以外的证据（前三个：翼面几何、伞翼、翼迹、镜头 FOV）。
+     气流柱内仍按气流强度主导，两个来源不叠加上限。 */
+  const airK = (air==null||muted)? 0 : Math.max(0,Math.min(1,(air-14)/14));
+  const g=(muted)? 0 : (v>0? Math.min(0.22, v*0.042) : airK*0.085);
+  humGain.gain.setTargetAtTime(g, AC.currentTime, 0.16);
+  const f0=92+(v>0? v*16 : airK*54)-((morphA!=null? morphA : 0)*24);
+  hum.frequency.setTargetAtTime(f0, AC.currentTime, 0.22); }
+/* 提示音的基准音高可传参：连击越长音越高，"同一个动作在递进"是最低成本的张力层。 */
+function audioPing(base){ if(!AC||muted) return;
+  const f0=base||470;
+  try{ const o=AC.createOscillator(), g=AC.createGain(); o.type='triangle';
+    o.frequency.setValueAtTime(f0, AC.currentTime);
+    o.frequency.exponentialRampToValueAtTime(f0*1.87, AC.currentTime+0.2);
+    g.gain.setValueAtTime(0.0001, AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.09, AC.currentTime+0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime+0.5);
+    o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime+0.55);
+  }catch(_){} }
+addEventListener('pointerdown', audioInit, {once:true});
+addEventListener('keydown', audioInit, {once:true});
+const KEYMAP={KeyW:'w',KeyS:'s',ArrowUp:'w',ArrowDown:'s',KeyA:'a',KeyD:'d',ArrowLeft:'a',ArrowRight:'d'};
+addEventListener('keydown',e=>{
+  const k=KEYMAP[e.code]; if(k){ keys[k]=true; e.preventDefault(); markInput(); }
+  /* E = 着陆模式（开/关）：开启后持续拉杆，把配平速度带进软着陆窗口，直到落地或玩家取消。
+     配平速度提到 21 m/s 后，原来 1.15 s 的瞬时拉杆根本来不及把速度降下来，
+     几乎每次落地都判坠地，"高度兑现"这条机制等于没有。
+     推杆（S）也能取消，避免按错之后被锁在抬头姿态里。 */
+  if(e.code==='KeyE'){ const on=flare<=0; if(on){ keys.a=keys.d=false; }
+    flare=on?9e9:0; toast(on?'着陆模式 · 拉杆进近（A/D 仍可转向 · 再按 E 取消）':'取消着陆模式'); }
+  if(e.code==='Space'){ e.preventDefault(); markInput(); levelOut(); }
+  if(e.code==='KeyF'){ morphToggle(); }
+  if(e.code==='KeyR' && st.alive){ toast('会话重启'); newSession(); }
+  if(e.code==='KeyC' && CAM_TUNABLE){
+    const order=['tp','fp','wing'];
+    st.cam=order[(order.indexOf(st.cam)+1)%3];
+    toast('视角 · '+CAM_NAME[st.cam]);
+  }
+  if(e.code==='KeyM'){ muted=!muted; if(!muted) audioInit(); audioWind(0);
+    toast('气流音效 '+(muted?'关':'开')); }
+  if(e.code==='Enter' && !st.alive){ resume(); }
+});
+addEventListener('keyup',e=>{ const k=KEYMAP[e.code]; if(k) keys[k]=false; });
+let drag=null;
+canvas.addEventListener('pointerdown',e=>{ drag={x:e.clientX,y:e.clientY}; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove',e=>{ if(!drag) return;
+  rollCmd=Math.max(-1,Math.min(1,(e.clientX-drag.x)/80));
+  pitchCmd=Math.max(-1,Math.min(1,(drag.y-e.clientY)/70)); markInput(); });
+addEventListener('pointerup',()=>{ drag=null; rollCmd=0; pitchCmd=0; });
+document.querySelectorAll('#touch button').forEach(b=>{
+  const k=b.dataset.k;
+  b.addEventListener('pointerdown',e=>{ e.preventDefault();
+    if(k==='e'){ const on=flare<=0; if(on){ keys.a=keys.d=false; }
+      flare=on?9e9:0; toast(on?'着陆模式 · 拉杆进近（仍可转向 · 再按落地取消）':'取消着陆模式'); }
+    else if(k==='level'){ levelOut(); } else if(k==='f'){ morphToggle(); } else keys[k]=true; markInput(); });
+  b.addEventListener('pointerup',()=>{ keys[k]=false; });
+});
+if(matchMedia('(pointer:coarse)').matches){ document.getElementById('touch').style.display='flex'; }
+function toast(t){ const el=document.getElementById('toast'); el.textContent=t; el.style.opacity=1;
+  clearTimeout(toast._t); toast._t=setTimeout(()=>el.style.opacity=0,900); }
+
+/* ============================================================
+   5. 会话与遥测（localStorage + Wilson 95% CI）
+   ============================================================ */
+const LS='glider_play_v1';
+let sessions=[];
+try{ const raw=localStorage.getItem(LS); if(raw) sessions=JSON.parse(raw).sessions||[]; }catch(_){}
+function save(){ try{ localStorage.setItem(LS, JSON.stringify({version:1, sessions})); }catch(_){} }
+function wilsonInterval(successes,total,z=1.959963984540054){
+  if(!total) return {rate:0,lower:0,upper:0};
+  const p=successes/total, z2=z*z, den=1+z2/total;
+  const c=(p+z2/(2*total))/den;
+  const m=(z*Math.sqrt(p*(1-p)/total + z2/(4*total*total)))/den;
+  return {rate:p, lower:Math.max(0,c-m), upper:Math.min(1,c+m)};
+}
+let current=null;
+function pickLevel(){
+  const lv=VARS[activeVar].levels;
+  if(levelFilter!=null) return lv[levelFilter];
+  return lv[Math.floor(Math.random()*lv.length)];
+}
+function newSession(){
+  const lv=pickLevel();
+  applyLevel(lv);
+  const s0=st.start||{x:0,z:0,yaw:0,y:terrainH(0,0)+220};
+  spawnCall=0; spawnIdx=(spawnIdx+1)%12;   /* 局序号 -> 出生态：测量用配对池（?rseed） */
+  st.yaw=s0.yaw+rand(-0.13,0.13);   /* 出生态航向抖动不是因子；原来 ±12° 会把教学环甩出容差 */
+  st.pos=[s0.x+rand(-18,18), s0.y+rand(-6,12), s0.z+rand(-18,18)];   /* 出生散布收敛：别把教学环甩出容差 */
+  st.vel=[Math.sin(st.yaw)*V_TRIM, 0, Math.cos(st.yaw)*V_TRIM];
+  st.pitch=0; st.roll=0; st.att=0; st.rollS=0; st.pitchVel=0; st.score=0; st.ringHits=0;
+  st.thermalTime=0; st.thermalSeen=false; st.firstThermal=null; st.thermalEntries=0; st.wasInside=false;
+  st.peak=0; st.sink=0; st.alive=true; st.brush=0; st.grazes=0; flare=0; st.flareAgl=0; st.commitArmed=0; aglBand=1e9;
+  st.streak=0; st.streakMax=0; st.timeout=0; st.unlock=0; st.rank=''; st.clockWarn=0; st.clockFrozen=0;
+  st.trail=[]; st.trailT=0; st.flash=0; st.beat=0;
+  st.clock = st.tube? course().CLOCK : 0;
+  for(const g of st.gates) g.got=false;
+  targetRing=null;
+  /* 开局一句话说明"要做什么"：投放版在开场文案之后 1.2 秒出现（遮罩期间 st.alive=false，不会提前露出） */
+  setTimeout(()=>{ if(st.alive) toast(st.tube
+    ? (st.tubeShape==='flow'
+        ? '闸门链 · 横穿 '+FLOW.GATES+' 道闸门 · 开局 '+FLOW.CLOCK+'s · 穿一道续 '+FLOW.BONUS+'s · '+
+          (st.modeFeature? '宽口收翼冲 ×'+FLOW.FAST_X+' · 窄口开伞对正 ×'+FLOW.NARROW_X+' · 按 F 换形态'
+                         : '宽口推杆冲 · 窄口拉杆对正')
+        : '竖管赛道 · 沿螺旋往下穿 '+course().GATES+' 口 · 开局 '+course().CLOCK+'s · 穿一口续 '+course().BONUS+'s · 连击有倍率 · '+
+          (st.modeFeature? '收翼抢时间 · F 开伞对正窄口' : '窄口拉杆减速'))
+    : '跟着青线和青色环飞 · 穿环得分 · 落地前按 E 兑现高度'); },1200);
+  st.t0=performance.now(); st.startedAt=Date.now();
+  fpA.yaw=st.yaw; fpA.pitch=st.pitch; fpA.roll=st.roll;
+  current={ pid:PID, idx:sessions.length+1, varKey:activeVar, code:lv.code, note:lv.note,
+    view:st.cam, startTs:Date.now(), crash:0, land:0, score:0, rings:0, peak:0,
+    thermalFrac:0, firstThermal:null, thermalEntries:0,
+    rating:null, restartGap:null, firstInput:null, device:DEVICE, survey:null };
+  document.getElementById('hArm').textContent=lv.code+(levelFilter==null?'':'（固定）');
+  if(DEBUG){ const d=document.getElementById('dArm'); if(d) d.textContent='组别 '+lv.code+(levelFilter==null?'（随机）':'（固定）'); }
+  renderPanel();
+}
+/* 名次与历史最佳：赛道要成立，得先有一个"可刷的成绩"。
+   名次不进主指标（主指标仍是重开率与 ≥60s 比例），但没有可刷的目标就没有重开的理由。
+   S 的口径是"10 口全穿且一次都没断连击"，考的是连续做对，不是单点技巧。 */
+function rankOf(){
+  const h=st.ringHits, sm=st.streakMax||0;
+  if(st.timeout) return 'T';
+  /* S 要"跑完 + 全程没断连击 + 还剩 15s 以上"：剩下多少时间就是这段航线的余量，
+     所以 S 奖励的是"敢快而且没断"，不是"运气好没擦墙"。
+     闸门链另一条：余量在那条线上不该是 S 的条件（全程收翼会把表攒满），
+     它要奖励的是"两条加成带都踩到"——冲宽口 ≥2 次 + 慢速对正窄口 ≥3 次。 */
+  if(st.tubeShape==='flow'){
+    if(h>=FLOW.GATES && sm>=FLOW.GATES && st.fastHits>=FLOW.S_FAST && st.slowHits>=FLOW.S_SLOW) return 'S';
+    if(h>=FLOW.GATES) return 'A';
+    return h>=8? 'B' : (h>=5? 'C' : 'D');
+  }
+  if(h>=course().GATES && sm>=course().GATES && st.clock>=15) return 'S';
+  if(h>=course().GATES) return 'A';
+  if(h>=8) return 'B';
+  if(h>=5) return 'C';
+  return 'D';
+}
+const LSBEST='glider_course_best_v1';
+function bestOf(){ try{ const v=JSON.parse(localStorage.getItem(LSBEST)||'null');
+  return (v && v.score!=null)? v : null; }catch(_){ return null; } }
+function saveBest(){ const b=bestOf();
+  const cur={score:current.score, rank:current.rank||'', hits:current.rings, streakMax:st.streakMax||0};
+  if(!b || cur.score>b.score){ try{ localStorage.setItem(LSBEST, JSON.stringify(cur)); }catch(_){} return cur; }
+  return b; }
+
+let endTs=0;
+function endSession(gentle, reason){
+  if(!st.alive) return;
+  st.alive=false; flare=0;
+  const dur=(performance.now()-st.t0)/1000;
+  current.dur=+dur.toFixed(1);
+  /* 兑现按进入着陆模式那一刻的高度算：接地瞬间 AGL≈1.4，按旧口径"安全着陆"只多 1 分，
+     等于落地不兑换任何东西——玩家看不出为什么要落地，也就不知道该做什么。 */
+  const cash = gentle? cashOf(st.flareAgl||0) : 0;
+  current.score=st.score + cash; current.cash=cash;
+  current.flareAgl=Math.round(st.flareAgl||0);   /* 按 E 的高度分布：落地行为的唯一可读痕迹 */
+  current.rings=st.ringHits; current.grazes=st.grazes||0; current.peak=Math.round(st.peak);
+  current.thermalFrac=+(st.thermalTime/Math.max(1,dur)).toFixed(2);
+  current.firstThermal=st.firstThermal;
+  current.thermalEntries=st.thermalEntries;
+  audioWind(0);
+  current.crash=(gentle||reason==='timeout')?0:1; current.land=gentle?1:0;
+  current.timeout=reason==='timeout'?1:0;
+  current.streakMax=st.streakMax||0;
+  current.clockLeft=st.tube? Math.max(0,+st.clock.toFixed(1)) : null;
+  current.gatesTotal=st.tube? course().GATES : st.rings.length;
+  current.liftMax=st.modeFeature? +(st.liftMax||0).toFixed(1) : null;
+  current.fastHits=st.tubeShape==='flow'? st.fastHits : null;
+  /* 形态的行为侧读数：开过几次伞、有多少秒是收翼着的、窄口里慢速穿了几次。
+     没有这三个数，下一轮就只能拿"重开率"猜形态有没有被用起来。 */
+  current.opens=st.modeFeature? st.opens : 0;
+  current.tuckS=st.modeFeature? +(st.tuckT||0).toFixed(1) : null;
+  current.narrowHits=st.modeFeature? st.narrowHits : 0;
+  current.slowHits=st.modeFeature? st.slowHits : 0;
+  current.rank=st.tube? rankOf() : '';
+  current.best=st.tube? saveBest() : null;
+  sessions.push(current); save(); endTs=Date.now();
+  const sb=document.getElementById('sendBar'); if(sb) sb.style.display='flex';
+  document.getElementById('mTitle').textContent = gentle? '安全着陆 · 高度已兑现'
+    : (reason==='timeout'? '时间到 · 赛道得分已记' : '坠地');
+  document.getElementById('mNum').innerHTML =
+    `时长 <b>${current.dur}s</b> · 积分 <b>${current.score}</b><br>`+
+    `穿环 <b>${current.rings}</b> · 最高高度 <b>${current.peak}m</b>`+
+    (current.thermalFrac>0?` · 气流占比 <b>${Math.round(current.thermalFrac*100)}%</b>`:'')+
+    (gentle? ` · 落地兑现 <b>+${current.cash}</b>` : '')+
+    (st.tube? `<br>赛道名次 <b>${current.rank}</b> · 穿口 <b>${current.rings}/${course().GATES}</b>`+
+      ` · 连击上限 <b>${current.streakMax}</b> · 剩余时间 <b>${current.clockLeft}s</b>`+
+      (current.best? ` · 历史最佳 <b>${current.best.score}</b>（${current.best.rank}）` : ' · 还没有历史成绩') : '');
+  document.getElementById('modal').style.display='flex';
+  renderPanel();
+}
+function resume(){
+  if(current){ current.restartGap=Math.round((Date.now()-endTs)/100); save(); }
+  document.getElementById('modal').style.display='none';
+  newSession();
+}
+document.getElementById('rate').innerHTML=[1,2,3,4,5].map(n=>`<button data-r="${n}">${n}</button>`).join('');
+document.getElementById('rate').addEventListener('click',e=>{
+  const r=e.target.dataset.r; if(!r||!current) return;
+  current.rating=+r; save();
+  e.currentTarget.querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.r===+r));
+  toast('已记录 '+r+' 分');
+});
+document.getElementById('btnAgain').onclick=resume;
+const SURVEY=[
+  {k:'motivation', q:'这一把最吸引你的是什么？', o:[['自由地飞','自由'],['找气流和穿环','目标'],['高度能换成积分','收益'],['画面和氛围','观感'],['没什么吸引我','无']]},
+  {k:'replay', q:'这一把之后，你还想再飞吗？', o:[['马上再来','马上'],['看情况','看情况'],['不想再来','不想']]},
+  {k:'thermal', q:'这一把你有用到橙色的上升气流吗？', o:[['一直在用','一直'],['用过一两次','一两次'],['看到了但没用','看到'],['没注意到','没注意']]},
+  {k:'ninety', q:'如果每天只能飞 90 秒，你还想玩吗？', o:[['想','想'],['一般','一般'],['不想','不想']]},
+  {k:'target', q:'这一把里，你清楚下一个要穿的是哪个环吗？', o:[['每次都清楚','清楚'],['偶尔不清楚','偶尔'],['一直没清楚','没清楚']]},
+  {k:'miss', q:'有没有“感觉穿过去了但没得分”的时刻？', o:[['没有','没有'],['有一次','一次'],['有好几次','多次']]},
+  {k:'tension', q:'这一把有多紧张？', o:[['完全不紧张','不紧张'],['有一点','一点'],['一直怕失败','怕失败'],['一直在抢时间','抢时间']]},
+  {k:'pressure', q:'倒计时对你来说是？', o:[['催我飞得更快','催'],['让我更紧张但想玩','紧张'],['无所谓','无所谓'],['让我烦','烦']]},
+  {k:'morph', q:'按 F 开伞/收翼（在空中换形态）这一件事，你看得懂吗？', o:[['明白，也用过了','用过'],['明白，但这把没用到','明白未用'],['没看懂它有什么用','没看懂'],['不知道有这个键','没找到键'],['这一局没有这个功能','无此档']]},
+  {k:'band', q:'宽口要冲、窄口要慢速对正 —— 这条加成规则你看得懂吗？', o:[['明白，也照办了','照办'],['明白，但这把没照办','明白未办'],['没看懂加成怎么来','没看懂'],['没注意到这条规则','没看到规则'],['这一局没有闸门线','无此档']]}
+];
+let surveyAns={};
+function renderSurvey(){
+  document.getElementById('surveyBody').innerHTML=SURVEY.map(it=>
+    '<div class="q">'+it.q+'</div><div class="chips" data-k="'+it.k+'">'+
+    it.o.map(o=>'<button class="'+(surveyAns[it.k]===o[1]?'on':'')+'" data-o="'+o[1]+'">'+o[0]+'</button>').join('')+'</div>').join('');
+}
+document.getElementById('surveyBody').onclick=e=>{ const b=e.target;
+  if(!b.dataset.o) return; const box=b.parentElement;
+  surveyAns[box.dataset.k]=b.dataset.o;
+  box.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+};
+function closeSurvey(commit){
+  if(commit){ const last=sessions[sessions.length-1];
+    if(last&&Object.keys(surveyAns).length===SURVEY.length){ last.survey=surveyAns; save(); } }
+  document.getElementById('surveyModal').style.display='none';
+  surveyAns={}; renderSurvey(); renderPanel();
+}
+renderSurvey();
+document.getElementById('btnStop').onclick=()=>{ document.getElementById('modal').style.display='none';
+  document.getElementById('surveyModal').style.display='flex'; };
+document.getElementById('btnSurveyOk').onclick=()=>closeSurvey(true);
+document.getElementById('btnSurveySkip').onclick=()=>closeSurvey(false);
+
+/* 统计 */
+function levelStats(){
+  const out=[];
+  for(const lv of VARS[activeVar].levels){
+    const s=sessions.filter(x=>x.varKey===activeVar && x.code===lv.code);
+    const n=s.length;
+    const re=s.filter(x=>x.restartGap!=null && x.restartGap<=30).length;
+    const long=s.filter(x=>x.dur>=60).length;
+    const rated=s.filter(x=>x.rating!=null);
+    out.push({ code:lv.code, note:lv.note, n,
+      reopen:wilsonInterval(re,n), long:wilsonInterval(long,n),
+      meanDur:n? (s.reduce((a,x)=>a+x.dur,0)/n).toFixed(1):'—',
+      meanRating:rated.length? (rated.reduce((a,x)=>a+x.rating,0)/rated.length).toFixed(2):'—' });
+  }
+  return out;
+}
+function overlap(a,b){ return !(a.upper<b.lower || b.upper<a.lower); }
+function verdictOf(st3){
+  const usable=st3.filter(s=>s.n>=12);
+  if(usable.length<2) return {k:'insufficient', text:'样本不足：每个实验组需 ≥12 次会话才能给出判定。当前继续采集。'};
+  let allDisjoint=true, best=usable[0];
+  for(let i=0;i<usable.length;i++) for(let j=i+1;j<usable.length;j++)
+    if(overlap(usable[i].reopen, usable[j].reopen)) allDisjoint=false;
+  for(const s of usable) if(s.reopen.lower>best.reopen.rate) best=s;
+  if(allDisjoint) return {k:'signal', text:`信号：不同档位的重开率 95% 区间不重叠，最优档位 ${best.code}（${best.note}），重开率 ${(best.reopen.rate*100).toFixed(0)}%。`};
+  const spread=Math.max(...usable.map(s=>s.reopen.rate))-Math.min(...usable.map(s=>s.reopen.rate));
+  if(spread>=0.12) return {k:'weak', text:`弱信号：区间仍有重叠，但方向一致（极差 ${(spread*100).toFixed(0)} 个百分点）。扩样本或收紧其他变量后再判。`};
+  return {k:'exploratory', text:'探索中：档位间差异落在重叠区间内，尚不能归因。'};
+}
+function renderPanel(){
+  if(!document.getElementById('panel')) return;   /* 投放版没有实验面板 */
+  const st3=levelStats();
+  document.getElementById('stats').innerHTML=st3.map(s=>
+    `<div class="arm"><span>${s.code} <i style="opacity:.6">${s.note}</i></span><span>n=${s.n} · 重开 ${(s.reopen.rate*100).toFixed(0)}% · ≥60s ${(s.long.rate*100).toFixed(0)}%</span></div>`+
+    `<div style="color:#8e9b91;font-size:11px">重开 95%CI [${(s.reopen.lower*100).toFixed(0)}, ${(s.reopen.upper*100).toFixed(0)}] · 均时长 ${s.meanDur}s · 飞翔感 ${s.meanRating}</div>`).join('');
+  const v=verdictOf(st3);
+  document.getElementById('verdict').textContent=v.text;
+  document.getElementById('varChips').innerHTML=Object.keys(VARS).map(k=>
+    `<button class="${k===activeVar?'on':''}" data-v="${k}">${VARS[k].label}</button>`).join('');
+  document.getElementById('lvlChips').innerHTML=
+    `<button class="${levelFilter==null?'on':''}" data-l="-1">随机分组</button>`+
+    VARS[activeVar].levels.map((lv,i)=>`<button class="${levelFilter===i?'on':''}" data-l="${i}">${lv.code}</button>`).join('');
+  document.getElementById('varChips').onclick=e=>{ const k=e.target.dataset.v; if(!k) return;
+    activeVar=k; levelFilter=null; document.getElementById('modal').style.display='none'; newSession(); };
+  document.getElementById('lvlChips').onclick=e=>{ const l=e.target.dataset.l; if(l==null) return;
+    levelFilter=l<0?null:+l; document.getElementById('modal').style.display='none'; newSession(); };
+}
+function csvText(){
+  const head='pid,session,var,level,view,duration_s,score,rings,grazes,peak_m,thermal_frac,first_thermal_s,crash,land,cash,flare_agl_m,restart_gap_s,rating,first_input_ms,device,motivation,replay,thermal,ninety,target,miss,tension,timeout,streak_max,clock_left_s,rank,gates_total,pressure,opens,tuck_s,narrow_hits,slow_hits,switchq,lift_max,fast_hits,bandq\n';
+  const rows=sessions.map(s=>{ const q=s.survey||{};
+    return [s.pid||'',s.idx||'',s.varKey,s.code,s.view||'',s.dur,s.score,s.rings,s.grazes||0,s.peak,s.thermalFrac,s.firstThermal==null?'':s.firstThermal,s.crash,s.land,s.cash||0,s.flareAgl||0,
+      s.restartGap==null?'':s.restartGap,s.rating==null?'':s.rating,s.firstInput==null?'':s.firstInput,s.device||'',
+      q.motivation||'',q.replay||'',q.thermal||'',q.ninety||'',q.target||'',q.miss||'',q.tension||'',s.timeout||0,s.streakMax||0,s.clockLeft==null?'':s.clockLeft,s.rank||'',s.gatesTotal==null?'':s.gatesTotal,q.pressure||'',s.opens||0,s.tuckS==null?'':s.tuckS,s.narrowHits||0,s.slowHits||0,q.morph||'',s.liftMax==null?'':s.liftMax,s.fastHits==null?'':s.fastHits,q.band||''].join(','); });
+  return head+rows.join('\n');
+}
+function downloadCsv(){ const blob=new Blob([csvText()],{type:'text/csv'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='p'+PID+'_'+new Date().toISOString().slice(0,10)+'.csv'; a.click();
+  toast('已导出 '+sessions.length+' 条会话'); }
+const btnCsv=document.getElementById('btnCsv');
+if(btnCsv) btnCsv.onclick=downloadCsv;
+const btnSend=document.getElementById('btnSend');
+if(btnSend) btnSend.onclick=downloadCsv;
+/* 投放版：无实验面板，无需折叠 */
+const btnClear=document.getElementById('btnClear');
+if(btnClear) btnClear.onclick=()=>{ sessions=[]; save(); renderPanel(); toast('数据已清空'); };
+if(DEBUG) document.getElementById('dbar').style.display='flex';
+
+/* ============================================================
+   6. 渲染循环
+   ============================================================ */
+buildTerrain();
+const LIGHT=[0.42,0.78,0.46], FOG=[0.79,0.72,0.62], FOGK=0.00082;
+const SKY_TOP=[0.20,0.34,0.47], SKY_HORIZON=[0.87,0.73,0.57], SKY_GLOW=[0.26,0.13,0.05];
+gl.enable(gl.DEPTH_TEST);
+let cam=[0,0,0], last=performance.now(), fps=60, hudT=0, sinkSm=0, mv=null, aglBand=1e9, gated=false;
+let fpA={yaw:0,pitch:0,roll:0};   /* 第一人称相机的低通姿态 */
+let SIMFAST=false;   /* 验证脚本用：跳过渲染与 HUD，物理由脚本按固定步长推进 */
+function frame(now){
+  const dt=Math.min(0.033,(now-last)/1000); last=now; const t=now/1000;
+  if(SIMFAST){ requestAnimationFrame(frame); return; }
+  fps=fps*0.9+(1/Math.max(0.001,dt))*0.1;
+  if(st.alive && !gated){
+    pitchCmd = keys.w?1 : keys.s?-1 : (drag?pitchCmd:0);
+    rollCmd  = drag? rollCmd : (keys.a?-1 : keys.d?1 : 0);
+    if(ASSIST && mkTarget && st.agl>130 && !flare && !(keys.w||keys.s||keys.a||keys.d||drag)){
+      const adx=mkTarget.x-st.pos[0], adz=mkTarget.z-st.pos[2], adY=mkTarget.y-st.pos[1];
+      let arel=Math.atan2(adx,adz)-st.yaw; arel=Math.atan2(Math.sin(arel),Math.cos(arel));
+      rollCmd=Math.max(-1,Math.min(1, -arel*2.2 - 0.3*(st.roll/0.91)));
+      pitchCmd=Math.max(-0.6,Math.min(0.85, adY/70 - 0.1));
+    }
+    if(flare>0){
+      /* 按 E 的语义是"把高度换成分数"，兑现同时要求拉杆与坡度归零：进入的那一刻顺手改平
+         （一个键承诺两件事就得把两件事都做了）。但之后仍然允许转向：
+         落地前的十几秒如果把 A/D 锁死，遇到地形抬升只能眼看着撞上去，"保持别动"就变成了"没有操作"。
+         不按键时坡度自己回平，窗口判据仍然要求归零，所以深度留给愿意管的人。
+         推杆也不再一键取消着陆模式：它改成"放缓拉杆"（进近更快、空速会顶出窗口，
+         窗口行会立刻说"太快 · 拉杆减速"），取消只按 E。 */
+      /* 离地很高时自动把拉杆放轻一点（下滑更陡，实测同档 2.2 vs 1.8 m/s）：
+         按了 E 却遇到地形下降，会一路飘几十秒——"我按了落地却永远落不下去"是最糟的结尾。
+         80m 以内才拉满，把速度带进窗口；玩家推杆可以更快，但空速会顶出窗口。 */
+      pitchCmd = keys.s? 0.55 : (st.agl>80? 0.6 : 1);
+      rollCmd  = keys.a? -1 : keys.d? 1 : 0; }
+    if(!drag){ /* 键盘控制时保持 */ }
+    step(dt,t);
+  }
+  /* 相机 */
+  const m=modelMatrix(st.pos[0],st.pos[1],st.pos[2],1,1,1,st.yaw,st.pitch,st.roll);
+  const f=[m[8],m[9],m[10]], u=[m[4],m[5],m[6]];
+  const fp=st.cam!=='tp';
+  let look, viewUp, fov, near=0.6;
+  if(fp){
+    /* 第一人称：姿态走一阶低通（约 90ms）滤掉高频抖动但仍跟手；
+       滚转保留进画面（地平线倾斜）是"压坡"感的来源，抹掉滚转会明显变平。 */
+    const kf=Math.min(1,dt*11);
+    fpA.yaw+=(st.yaw-fpA.yaw)*kf; fpA.pitch+=(st.pitch-fpA.pitch)*kf; fpA.roll+=(st.roll-fpA.roll)*kf;
+    const fm=modelMatrix(0,0,0,1,1,1,fpA.yaw,fpA.pitch,fpA.roll);
+    const ff=[fm[8],fm[9],fm[10]], fu=[fm[4],fm[5],fm[6]];
+    const hh=st.cam==='wing'?1.52:1.75;          /* 眼位高度：略高于翼面，翼尖与翼面前缘入画 */
+    cam[0]=st.pos[0]+fu[0]*hh; cam[1]=st.pos[1]+fu[1]*hh; cam[2]=st.pos[2]+fu[2]*hh;
+    const g2=terrainH(cam[0],cam[2])+1.1; if(cam[1]<g2) cam[1]=g2;
+    pushOutRocks(cam);
+    const drop=st.cam==='wing'?1.7:0;           /* 带翼尖档低头约 4°：翼尖落在下沿，地平线仍在中部 */
+    look=[cam[0]+ff[0]*24-fu[0]*drop, cam[1]+ff[1]*24-fu[1]*drop, cam[2]+ff[2]*24-fu[2]*drop];
+    viewUp=fu; fov=(74+Math.min(20, st.air*0.95))*G2R; near=0.35;
+  }else{
+    /* 爬升时把视点抬高、机位稍微下沉：地平线在画面里往下走，"被抬起来"立刻读得出来 */
+    const lift=Math.max(-1,Math.min(1,-st.sink/6));
+    /* 形态档才有镜头变化：收翼贴近一点 + FOV 更宽（速度感），开伞拉远抬高（伞衣入画）+ FOV 收窄。
+       非形态档 mo=0 且 delta=0 ⇒ 相机与上一轮逐帧一致，C1/M0 的历史截图与读数仍然可比。 */
+    const back=9.5 + (st.modeFeature? 2.6*st.morphA - 1.2*(1-st.morphA) : 0);
+    const upk =2.45 + (st.modeFeature? 1.6*st.morphA : 0);
+    const want=[st.pos[0]-f[0]*back+u[0]*upk, st.pos[1]-f[1]*back+u[1]*(upk+lift*1.6), st.pos[2]-f[2]*back+u[2]*upk];
+    const k=Math.min(1,dt*6.5);
+    cam[0]+= (want[0]-cam[0])*k; cam[1]+=(want[1]-cam[1])*k; cam[2]+=(want[2]-cam[2])*k;
+    const ground=terrainH(cam[0],cam[2])+2; if(cam[1]<ground) cam[1]=ground;
+    pushOutRocks(cam);
+    look=[st.pos[0]+f[0]*9, st.pos[1]+f[1]*9+u[1]*(0.35+lift*2.2), st.pos[2]+f[2]*9];
+    viewUp=[0,1,0]; fov=(60+Math.min(27, st.air*1.15) + (st.modeFeature? 7*(1-st.morphA)-3*st.morphA : 0))*G2R;
+  }
+  const aspect=canvas.width/canvas.height;
+  const proj=persp(fov,aspect,near,4200), view=lookAt(cam,look,viewUp);
+  mv=mul(proj,view);
+  const dpr=Math.min(2,devicePixelRatio||1);
+  if(canvas.width!==Math.round(innerWidth*dpr)||canvas.height!==Math.round(innerHeight*dpr)){
+    canvas.width=Math.round(innerWidth*dpr); canvas.height=Math.round(innerHeight*dpr);
+    gl.viewport(0,0,canvas.width,canvas.height);
+  }
+  gl.disable(gl.DEPTH_TEST);
+  gl.useProgram(progSky);
+  gl.uniform3fv(uSky.top,SKY_TOP); gl.uniform3fv(uSky.horizon,SKY_HORIZON); gl.uniform3fv(uSky.glow,SKY_GLOW);
+  gl.bindVertexArray(skyMesh.vao); gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.bindVertexArray(null);
+  gl.enable(gl.DEPTH_TEST);
+  gl.useProgram(progTerrain);
+  gl.uniformMatrix4fv(uT.proj,false,proj); gl.uniformMatrix4fv(uT.view,false,view);
+  gl.uniform3fv(uT.light,LIGHT); gl.uniform3fv(uT.fog,FOG); gl.uniform1f(uT.fogK,FOGK);
+  gl.uniform3fv(uT.cam,cam);
+  gl.bindVertexArray(terrainVAO); gl.drawElements(gl.TRIANGLES,terrainIdx,gl.UNSIGNED_INT,0);
+  gl.useProgram(progProp);
+  gl.uniformMatrix4fv(uP.proj,false,proj); gl.uniformMatrix4fv(uP.view,false,view);
+  gl.uniform3fv(uP.light,LIGHT); gl.uniform3fv(uP.fog,FOG); gl.uniform1f(uP.fogK,FOGK); gl.uniform1f(uP.alpha,1);
+  /* 岩柱：窄缝与低空参照物（按距离剔除，远处本来就被雾盖掉） */
+  const RMAX=820*RMAX_SCALE;
+  const ldir=[look[0]-cam[0], look[1]-cam[1], look[2]-cam[2]];
+  const lln=Math.hypot(ldir[0],ldir[1],ldir[2])||1; ldir[0]/=lln; ldir[1]/=lln; ldir[2]/=lln;
+  for(const r of st.rocks){
+    const rx=r.x-cam[0], ry=r.base+r.h*0.5-cam[1], rz=r.z-cam[2];
+    if(Math.hypot(rx,ry,rz)>RMAX) continue;
+    if(rx*ldir[0]+ry*ldir[1]+rz*ldir[2] < -r.rad-45) continue;   /* 在相机背后，不必光栅化 */
+    const mm=modelMatrix(r.x,r.base,r.z,r.rad,r.h,r.rad,r.yaw,0,0);
+    gl.uniformMatrix4fv(uP.model,false,new Float32Array(mm));
+    gl.uniform3fv(uP.color, r.v===2? [0.55,0.49,0.42] : r.v===1? [0.48,0.43,0.37] : [0.40,0.37,0.32]);
+    gl.bindVertexArray(rockMeshes[r.v].vao);
+    gl.drawElements(gl.TRIANGLES,rockMeshes[r.v].count,gl.UNSIGNED_SHORT,0);
+  }
+  /* 竖管的"管"与"墙"。塔列之间的净空隙仍有 30m 左右，远处看是一圈柱子而不是管：
+     加一层很淡的石色圆柱壳（半径 = 兜底圆柱 RC，所以"看到墙"和"撞到墙"仍是同一件事），
+     再给前方 320m 内每个还没穿的口挂一张墙盘，洞 = 判定半径 r。
+     只画前方的墙：身后的墙会糊住屏幕，穿过的口也不该再把你往回送。 */
+  if(st.tube && st.tubeCenter){
+    const tc=st.tubeCenter, hh=tc.top+70-(tc.y-20);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    gl.uniform3fv(uP.color,[0.40,0.44,0.42]); gl.uniform1f(uP.alpha,0.13);
+    gl.uniformMatrix4fv(uP.model,false,new Float32Array(modelMatrix(tc.x,tc.y-20,tc.z,TUBE.RC,hh,TUBE.RC,0,0,0)));
+    gl.bindVertexArray(tubeMesh.vao); gl.drawElements(gl.TRIANGLES,tubeMesh.count,gl.UNSIGNED_SHORT,0);
+    for(const r of st.rings){
+      if(r.got) continue;
+      const dd=Math.hypot(r.x-st.pos[0], r.y-st.pos[1], r.z-st.pos[2]);
+      if(dd>320) continue;
+      gl.uniform1f(uP.alpha, r===targetRing? 0.22 : 0.10);
+      gl.uniform3fv(uP.color, r.narrow? [0.46,0.40,0.33] : [0.50,0.47,0.42]);
+      gl.uniformMatrix4fv(uP.model,false,new Float32Array(modelMatrix(r.x,r.y,r.z,TUBE.RC,TUBE.RC,1,r.azim,0,0)));
+      const dm=discMesh(r.r/TUBE.RC);
+      gl.bindVertexArray(dm.vao); gl.drawElements(gl.TRIANGLES,dm.count,gl.UNSIGNED_SHORT,0);
+      /* 洞口一圈石套：内径就是判定半径，外径 2r。半透明的整张盘在雾里读不出"墙只留一个洞"，
+         加厚的一圈石套能——洞的大小也就一眼可比（窄口 16m vs 常规 26m）。 */
+      gl.uniform1f(uP.alpha, r===targetRing? 0.40 : 0.16);
+      gl.uniform3fv(uP.color, r===targetRing? [0.66,0.72,0.66] : [0.50,0.52,0.48]);
+      gl.uniformMatrix4fv(uP.model,false,new Float32Array(modelMatrix(r.x,r.y,r.z,r.r*1.5,r.r*1.5,1,r.azim,0,0)));
+      const cm=discMesh(0.66);
+      gl.bindVertexArray(cm.vao); gl.drawElements(gl.TRIANGLES,cm.count,gl.UNSIGNED_SHORT,0);
+    }
+    gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(uP.alpha,1);
+  }
+  /* 闸门链的"墙"：每张半透明墙盘开一个洞，洞 = 判定半径；外加一圈石套把洞的大小读出来。
+     竖管靠塔列围成管，横向赛道靠一张张闸门 —— 看到的洞就是判的洞（ADR 0009 的规矩在这里同样成立）。 */
+  if(st.tubeShape==='flow'){
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    for(const r of st.rings){
+      if(r.got) continue;
+      const dd=Math.hypot(r.x-st.pos[0], r.y-st.pos[1], r.z-st.pos[2]);
+      if(dd>300) continue;
+      gl.uniform1f(uP.alpha, r===targetRing? 0.13 : 0.06);
+      gl.uniform3fv(uP.color, r.narrow? [0.46,0.40,0.33] : [0.44,0.44,0.42]);
+      gl.uniformMatrix4fv(uP.model,false,new Float32Array(
+        modelMatrix(r.x,r.y,r.z,FLOW.WALL_R,FLOW.WALL_R,1,r.azim,0,0)));
+      const dm=discMesh(r.r/FLOW.WALL_R);
+      gl.bindVertexArray(dm.vao); gl.drawElements(gl.TRIANGLES,dm.count,gl.UNSIGNED_SHORT,0);
+      gl.uniform1f(uP.alpha, r===targetRing? 0.42 : 0.16);
+      gl.uniform3fv(uP.color, r===targetRing? (r.narrow? [0.72,0.80,0.84] : [0.80,0.70,0.56]) : [0.50,0.51,0.47]);
+      gl.uniformMatrix4fv(uP.model,false,new Float32Array(modelMatrix(r.x,r.y,r.z,r.r*1.5,r.r*1.5,1,r.azim,0,0)));
+      const cm=discMesh(0.66);
+      gl.bindVertexArray(cm.vao); gl.drawElements(gl.TRIANGLES,cm.count,gl.UNSIGNED_SHORT,0);
+    }
+    gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(uP.alpha,1);
+  }
+  /* 穿环 */
+  for(const r of st.rings){
+    /* 环一律立成竖直的"门"，门朝向进近方向（环口法线 = 航线方向）。
+       历史上两种错：躺平放（tilt=π/2，飞行中看成一条压扁的线），以及一直转向对准玩家
+       （读成正对镜头的扁圆盘，没有"从哪边进去"的信息）。判定与渲染共用同一套几何。 */
+    const ry=r.azim!==undefined? r.azim : Math.atan2(st.pos[0]-r.x, st.pos[2]-r.z);
+    const mm=modelMatrix(r.x,r.y,r.z,r.r,r.r,r.r,ry,0,0);
+    gl.uniformMatrix4fv(uP.model,false,new Float32Array(mm));
+    /* 颜色就是顺序：亮青=现在这个，淡青=下一个之后的，橙=还没轮到，灰绿=已穿过。
+       屏幕上永远只有一个亮青环，玩家不必猜该穿哪个。 */
+    gl.uniform3fv(uP.color, r.got? [0.45,0.55,0.52]
+      : (r.near? [0.72,0.98,0.90] : (r===targetRing? [0.62,0.90,0.86]
+        : (targetRing && r.idx===targetRing.idx+1? [0.42,0.68,0.66] : [0.88,0.46,0.18]))));
+    gl.bindVertexArray(ringMesh.vao); gl.drawElements(gl.TRIANGLES,ringMesh.count,gl.UNSIGNED_SHORT,0);
+  }
+  /* 航线连线：把"下一个、再下一个环"串成线，让航线读得出顺序（只有一个环在亮，
+     但"亮的那个之后还有"能把"穿完这个然后干什么"说清楚）。线用淡青半透明，不压过环本体。 */
+  if(targetRing && !targetRing.got){
+    gl.useProgram(progProp);
+    gl.uniformMatrix4fv(uP.proj,false,proj); gl.uniformMatrix4fv(uP.view,false,view);
+    gl.uniform3fv(uP.light,LIGHT); gl.uniform3fv(uP.fog,FOG); gl.uniform1f(uP.fogK,FOGK);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    let cur=targetRing;
+    for(let k=0;k<2;k++){
+      const nxt=st.rings[cur.idx+1]; if(!nxt) break;
+      const dx=nxt.x-cur.x, dy=nxt.y-cur.y, dz=nxt.z-cur.z, L=Math.hypot(dx,dy,dz);
+      if(L>4){
+        gl.uniform1f(uP.alpha, k===0? 0.5 : 0.26);
+        gl.uniform3fv(uP.color, k===0? [0.42,0.86,0.82] : [0.34,0.62,0.62]);
+        /* 本机的 modelMatrix 约定（实测）：局部 Y 轴 = (sin ry·cos e, sin e, cos ry·cos e)，
+           e = rp + 90°。所以沿某条线段摆管道要 rp = 仰角 - 90°，不是 +90°。 */
+        gl.uniformMatrix4fv(uP.model,false,new Float32Array(modelMatrix(
+          cur.x,cur.y,cur.z, 2.6,L,2.6, Math.atan2(dx,dz),
+          Math.atan2(dy, Math.hypot(dx,dz)) - Math.PI/2, 0)));
+        gl.bindVertexArray(tubeMesh.vao); gl.drawElements(gl.TRIANGLES,tubeMesh.count,gl.UNSIGNED_SHORT,0);
+      }
+      cur=nxt;
+    }
+    gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(uP.alpha,1);
+  }
+  /* 滑翔翼（纯天空档不画：视野里只有天与地，视流最干净） */
+  if(st.cam!=='fp'){
+    const ws = fp ? 0.9 : 1.25, wo = fp ? 0.34 : 0;
+    /* 形态必须在屏幕上读得出来：玩家看不见自己换了形态，就不会去按那个键（真人试玩第一句反馈）。
+       收翼 = 展向 1.1m 的一根针；开伞 = 展向 6.8m 的宽伞衣 + 头顶一面浅弧伞翼 + 两根伞绳。
+       两套几何按 morphA 交叉淡入，不是缩放同一套 —— 第三人称里翼面本来只有几像素，缩放看不出来。 */
+    const m2=modelMatrix(st.pos[0],st.pos[1],st.pos[2],1,1,1,st.yaw,st.pitch,st.roll);
+    const fw=[m2[8],m2[9],m2[10]], uw=[m2[4],m2[5],m2[6]];
+    const px=st.pos[0]-u[0]*wo, py=st.pos[1]-u[1]*wo, pz=st.pos[2]-u[2]*wo;
+    const colTuck = st.stalled? [0.86,0.24,0.20]
+      : (st.unlock? (fp? [0.46,0.78,0.86] : [0.62,0.92,1.00]) : (fp? [0.70,0.42,0.20] : [0.93,0.58,0.25]));
+    const colCan  = st.stalled? [0.86,0.24,0.20] : (fp? [0.52,0.80,0.88] : [0.82,0.95,1.00]);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    const kT=1-st.morphA, kC=st.morphA;
+    if(kT>0.02){
+      gl.uniform1f(uP.alpha, 0.92*kT);
+      gl.uniform3fv(uP.color, colTuck);
+      gl.uniformMatrix4fv(uP.model,false,new Float32Array(
+        modelMatrix(px,py,pz, ws,ws,ws, st.yaw,st.pitch,st.roll)));
+      gl.bindVertexArray(wingTuck.vao); gl.drawElements(gl.TRIANGLES,wingTuck.count,gl.UNSIGNED_SHORT,0);
+    }
+    if(kC>0.02){
+      gl.uniform1f(uP.alpha, 0.92*kC);
+      gl.uniform3fv(uP.color, colCan);
+      gl.uniformMatrix4fv(uP.model,false,new Float32Array(
+        modelMatrix(px,py,pz, ws,ws,ws, st.yaw,st.pitch,st.roll)));
+      gl.bindVertexArray(wingCan.vao); gl.drawElements(gl.TRIANGLES,wingCan.count,gl.UNSIGNED_SHORT,0);
+    }
+    if(kC>0.05){
+      /* 伞翼：头顶后方一面浅弧，随开伞张开并抬高。它是形态里最大的那个屏幕证据。 */
+      const cb=Math.min(1,(kC-0.05)/0.9), sc=ws*(0.75+0.25*cb);
+      const cx=px-fw[0]*1.5+uw[0]*(2.3+1.3*cb), cy=py-fw[1]*1.5+uw[1]*(2.3+1.3*cb),
+            cz=pz-fw[2]*1.5+uw[2]*(2.3+1.3*cb);
+      gl.uniform1f(uP.alpha,0.86*cb);
+      gl.uniform3fv(uP.color, fp? [0.56,0.80,0.88] : [0.93,0.97,1.0]);
+      const cm4=modelMatrix(cx,cy,cz, sc,sc,sc, st.yaw,st.pitch,st.roll);
+      gl.uniformMatrix4fv(uP.model,false,new Float32Array(cm4));
+      gl.bindVertexArray(canopyMesh.vao); gl.drawElements(gl.TRIANGLES,canopyMesh.count,gl.UNSIGNED_SHORT,0);
+      /* 伞绳：两根细管把伞翼前缘两侧拉到人身上。开伞那一刻"连上了"，比单纯多一块面更读得出来。
+         伞翼点 = 伞翼自己的 model matrix 变换局部坐标，不手拼向量（上一版手拼出来的点全是垃圾）。 */
+      gl.uniform1f(uP.alpha,0.55*cb);
+      gl.uniform3fv(uP.color, fp? [0.48,0.66,0.74] : [0.80,0.86,0.92]);
+      for(const s of [-2.7,2.7]){
+        const lx=s, ly=0.45, lz=1.2;
+        const ax=cm4[0]*lx+cm4[4]*ly+cm4[8]*lz+cm4[12];
+        const ay=cm4[1]*lx+cm4[5]*ly+cm4[9]*lz+cm4[13];
+        const az=cm4[2]*lx+cm4[6]*ly+cm4[10]*lz+cm4[14];
+        const dx=px-ax, dy=py-ay, dz=pz-az, L=Math.hypot(dx,dy,dz);
+        if(L<0.8) continue;
+        gl.uniformMatrix4fv(uP.model,false,new Float32Array(modelMatrix(
+          ax,ay,az, 0.22,L,0.22, Math.atan2(dx,dz),
+          Math.atan2(dy, Math.hypot(dx,dz)) - Math.PI/2, 0)));
+        gl.bindVertexArray(tubeMesh.vao); gl.drawElements(gl.TRIANGLES,tubeMesh.count,gl.UNSIGNED_SHORT,0);
+      }
+    }
+    gl.uniform1f(uP.alpha,1); gl.depthMask(true); gl.disable(gl.BLEND);
+  }
+  /* 翼迹：第三人称的翼面只有几像素，"快"在屏幕上本来没有证据，加速/减速两拍因此读不出来。
+     把最近 4 秒的位移摊成一条淡色带：推杆时拉得长、拉杆时挤得短，空速差第一次变成看得见的东西。
+     解锁后换成冷青——飞翼套装的奖励不止是换色，也换这条带子。第一人称不画（会糊满视野）。 */
+  if(st.cam!=='fp' && st.trail.length>1){
+    gl.useProgram(progProp);
+    gl.uniformMatrix4fv(uP.proj,false,proj); gl.uniformMatrix4fv(uP.view,false,view);
+    gl.uniform3fv(uP.light,LIGHT); gl.uniform3fv(uP.fog,FOG); gl.uniform1f(uP.fogK,FOGK);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    for(let i=1;i<st.trail.length;i++){
+      const a=st.trail[i-1], b=st.trail[i];
+      const dx=b[0]-a[0], dy=b[1]-a[1], dz=b[2]-a[2], L=Math.hypot(dx,dy,dz);
+      if(L<0.6) continue;
+      const f=i/st.trail.length;                    /* 越老越淡：尾端消失，不留一条实线 */
+      /* 开伞时翼迹转冷青并淡一档：同一段位移，收翼拉得长、开伞挤得短，
+         "我变慢了"第一次在屏幕上同时有两个证据（翼迹密度 + 伞面）。 */
+      const cool = st.morphA>0.5;
+      gl.uniform1f(uP.alpha,(cool? 0.22 : (st.unlock? 0.30 : 0.19))*f);
+      gl.uniform3fv(uP.color, cool? [0.66,0.90,1.00] : (st.unlock? [0.62,0.92,1.00] : [0.92,0.74,0.50]));
+      gl.uniformMatrix4fv(uP.model,false,new Float32Array(modelMatrix(
+        a[0],a[1],a[2], 0.9,L,0.9, Math.atan2(dx,dz),
+        Math.atan2(dy, Math.hypot(dx,dz)) - Math.PI/2, 0)));
+      gl.bindVertexArray(tubeMesh.vao); gl.drawElements(gl.TRIANGLES,tubeMesh.count,gl.UNSIGNED_SHORT,0);
+    }
+    gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(uP.alpha,1);
+  }
+  /* 气流柱（加法混合） */
+  gl.useProgram(progTherm);
+  gl.uniformMatrix4fv(uTh.proj,false,proj); gl.uniformMatrix4fv(uTh.view,false,view);
+  gl.uniform3fv(uTh.light,LIGHT); gl.uniform3fv(uTh.fog,FOG); gl.uniform1f(uTh.fogK,FOGK); gl.uniform1f(uTh.alpha,1);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE); gl.depthMask(false);
+  for(const th of st.thermals){
+    const inCol = Math.hypot(th.x-st.pos[0], th.z-st.pos[2]) < th.r &&
+                  st.pos[1] > th.base && st.pos[1] < th.base + th.h;
+    if(fp && inCol) continue;   /* 第一人称：柱壁会糊满整屏，改用屏幕边缘绿光 + HUD 文字 */
+    gl.uniform1f(uTh.time, t + th.ph*2.7);
+    /* 外壁 + 内芯两道：柱体在远处也能看出轮廓，进到柱子里更是明显 */
+    gl.uniform3fv(uTh.color, inCol? [0.55,0.95,0.62]:[1.0,0.52,0.20]);
+    gl.uniform1f(uTh.alpha, inCol? 0.34:0.30);   /* 加法混合：两道墙面叠加后仍是暖橙，不会冲成白色 */   /* 柱外一道外壁、柱内一道内芯：不叠加，避免糊成实心橙色；柱内提到 0.34，让「在气流里盘旋」也能一眼看出自己被柱体包住 */
+    for(const k of (inCol? [0.55] : [1.0])){
+      const mm=modelMatrix(th.x,th.base,th.z,th.r*k,th.h,th.r*k,t*0.15+th.ph,0,0);
+      gl.uniformMatrix4fv(uTh.model,false,new Float32Array(mm));
+      gl.uniform1f(uTh.bottom,th.base); gl.uniform1f(uTh.height,th.h);
+      gl.bindVertexArray(tubeMesh.vao); gl.drawElements(gl.TRIANGLES,tubeMesh.count,gl.UNSIGNED_SHORT,0);
+    }
+    /* 柱底光环：柱身淡出后，"地上有个圈"是高空找气流的主要线索 */
+    gl.uniform3fv(uTh.color, inCol? [0.66,1.0,0.72]:[1.0,0.60,0.24]);
+    gl.uniform1f(uTh.alpha, 0.72);
+    const mb=modelMatrix(th.x,th.base,th.z,th.r*1.14,7,th.r*1.14,t*0.15+th.ph,0,0);
+    gl.uniformMatrix4fv(uTh.model,false,new Float32Array(mb));
+    gl.uniform1f(uTh.bottom,th.base); gl.uniform1f(uTh.height,7);
+    gl.bindVertexArray(tubeMesh.vao); gl.drawElements(gl.TRIANGLES,tubeMesh.count,gl.UNSIGNED_SHORT,0);
+  }
+  /* 目标环的引导光柱（加法混合）：环在 300m 外只有 3–4° 的视角，光负责"是这一个"，环负责"往里飞" */
+  if(targetRing && !targetRing.got){
+    gl.uniform3fv(uTh.color,[0.52,0.86,0.82]); gl.uniform1f(uTh.alpha,0.30);
+    gl.uniform1f(uTh.time, t*0.6);
+    gl.uniform1f(uTh.bottom, targetRing.y-30); gl.uniform1f(uTh.height, 60);
+    gl.uniformMatrix4fv(uTh.model,false,new Float32Array(modelMatrix(targetRing.x,targetRing.y,targetRing.z,
+      targetRing.r*0.17,60,targetRing.r*0.17,0,0,0)));
+    gl.bindVertexArray(tubeMesh.vao); gl.drawElements(gl.TRIANGLES,tubeMesh.count,gl.UNSIGNED_SHORT,0);
+    /* 进近走廊：从环口往回延伸的淡青管道，说"从这个方向进去、进多深算穿"。
+       只在 60m 外画：贴到环口跟前时管道会把整屏糊住，那时候该看的是环本身。 */
+    if(Math.hypot(targetRing.x-st.pos[0], targetRing.z-st.pos[2])>60){
+      const hd=Math.hypot(targetRing.x-st.pos[0], targetRing.z-st.pos[2]);
+      const L=Math.min(120, hd*0.78);   /* 不伸到玩家身上：人在管道里时它糊满屏幕，反而挡住环 */
+      gl.uniform3fv(uTh.color,[0.50,0.84,0.80]); gl.uniform1f(uTh.alpha,0.10);
+      gl.uniform1f(uTh.bottom, targetRing.y-160); gl.uniform1f(uTh.height, 340);
+      gl.uniformMatrix4fv(uTh.model,false,new Float32Array(modelMatrix(targetRing.x,targetRing.y,targetRing.z,
+        targetRing.r*0.46, L, targetRing.r*0.46, (targetRing.azim||0)+Math.PI, -Math.PI/2, 0)));
+      gl.bindVertexArray(tubeMesh.vao); gl.drawElements(gl.TRIANGLES,tubeMesh.count,gl.UNSIGNED_SHORT,0);
+    }
+  }
+  gl.depthMask(true); gl.disable(gl.BLEND);
+  gl.bindVertexArray(null);
+  /* 张力层：倒计时进红区就压黑屏幕边缘（并有心跳），穿口的瞬间闪一次暖光。
+     只属于赛道档，不改物理也不改判定——它把"时间在往下掉"从一行字变成身体能感觉到的事。 */
+  const tenNow=(st.tube && st.alive && !st.clockFrozen && st.clock<10)? 0.50+0.22*Math.sin(t*7.4) : 0;
+  document.getElementById('tension').style.opacity=tenNow.toFixed(2);
+  st.flash=Math.max(0, st.flash-dt*3.2);
+  st.morphFlash=Math.max(0, (st.morphFlash||0)-dt*2.6);
+  document.getElementById('flash').style.opacity=(st.flash*0.55+st.morphFlash*0.30).toFixed(2);
+  /* HUD */
+  hudT+=dt;
+  if(hudT>0.1){ const hh=hudT; hudT=0;
+    sinkSm += (st.sink-sinkSm)*Math.min(1,hh*6);
+    document.getElementById('hAlt').textContent=Math.max(0,Math.round(st.agl));
+    document.getElementById('hSpd').textContent=st.air.toFixed(1);
+    /* 爬升时这一行翻成"上升率 +x.x"并转绿：两组同一条规则（对照组没有气流，也就不会亮） */
+    const climbing=sinkSm<-0.15;
+    document.getElementById('hSink').textContent=climbing? '+'+(-sinkSm).toFixed(1) : sinkSm.toFixed(1);
+    document.getElementById('hSink').style.color=climbing? '#8fe3b0':'';
+    document.getElementById('hSinkLabel').textContent=climbing? '上升率':'下降率';
+    document.getElementById('hLD').textContent=st.ld.toFixed(1);
+    document.getElementById('hScore').textContent=st.score;
+    document.getElementById('hTime').textContent=Math.round((performance.now()-st.t0)/1000);
+    document.getElementById('stall').style.opacity=st.stalled?1:0;
+    document.getElementById('barfill').style.width=Math.min(100, st.agl/4).toFixed(1)+'%';
+    let windNow=0; for(const th of st.thermals){
+      const dth=Math.hypot(th.x-st.pos[0],th.z-st.pos[2]);
+      if(dth<th.r && st.pos[1]>th.base && st.pos[1]<th.base+th.h){
+        windNow=Math.max(windNow, th.s*thermalK(th, dth, (st.pos[1]-th.base)/th.h)); } }
+    document.getElementById('hView').textContent=CAM_NAME[st.cam];
+    document.getElementById('thermTint').style.opacity=windNow>1.2?(fp?1:0.5):0;
+    /* 第一人称看不到机翼与地面的间距，补一条地面逼近的线索：52m 起亮，12m 满亮 */
+    const gp=(st.cam!=='tp'&&st.alive)?Math.max(0,Math.min(1,(52-st.agl)/40)):0;
+    document.getElementById('grnd').style.opacity=(gp*0.95).toFixed(2);
+    document.getElementById('grndTxt').style.opacity=(gp>0.60&&st.sink>0.7)?1:0;
+    /* HUD 文字按 ~10Hz 刷新；屏幕标记按每帧刷新——标记跟着镜头走，10Hz 会一跳一跳的 */
+    if(st.alive && st.thermalN){
+      let nd=1e9, near=null, inside=false;
+      for(const th of st.thermals){
+        const d=Math.hypot(th.x-st.pos[0], th.z-st.pos[2]);
+        if(d<nd){ nd=d; near=th; }
+        if(d<th.r && st.pos[1]>th.base && st.pos[1]<th.base+th.h) inside=true;
+      }
+      document.getElementById('hTherm').textContent = inside? '在气流内 +'+windNow.toFixed(1)+' m/s' : Math.round(nd)+' m';
+      mkTherm = near? {p:[near.x, near.base+near.h*0.6, near.z], dx:near.x-st.pos[0], dz:near.z-st.pos[2],
+                       cls:'mk'+(inside?' in':'')} : null;
+      st.inThermal = inside?1:0;
+    } else {
+      document.getElementById('hTherm').textContent = st.alive? '无（对照）' : '—';
+      mkTherm=null; st.inThermal=0;
+    }
+    /* 目标：把"下一个要穿的是哪个、还有多远、要爬还是要降"交给系统说，而不是让玩家自己猜。
+       这条线索对所有档位完全一致（两档都有环、都有缝），因此不是组间差异的来源。 */
+    mkTarget = st.alive? pickTargetRing() : (targetRing=null);
+    const routeEl=document.getElementById('hRoute');
+    if(routeEl) routeEl.textContent = st.ringHits+' / '+st.rings.length +
+      (st.tube? ' · 连击 '+st.streak+' ×'+(1+Math.min(st.streak,course().UNLOCK)*0.25).toFixed(2) : '');
+    if(st.tube && st.clockFrozen){ const cr=document.getElementById('clockRow');
+      if(cr) cr.querySelector('span').textContent='赛道完成 · 落地兑现'; }
+    /* 倒计时只在赛道档出现：它就是处理条件本身（不是可用性线索），所以不需要两档共用 */
+    const clockRow=document.getElementById('clockRow');
+    if(clockRow){ clockRow.style.display = st.tube? 'flex':'none';
+      const cl=document.getElementById('hClock');
+      if(cl){ const ck=Math.max(0,st.clock);
+        cl.textContent = st.clockFrozen? '完成' : Math.ceil(ck)+'s';
+        const urgent=ck<12;
+        cl.style.color = st.clockFrozen? '#9fe8c4' : (urgent? '#ff6f4d' : (ck<14? '#ff8f6b' : '#ffd9a8'));
+        cl.style.textShadow = urgent? '0 0 12px rgba(255,111,77,.8)' : 'none'; } }
+    /* 形态行只在形态档出现，和倒计时行同理：它就是处理条件本身，不是可用性线索。
+       文字要带上"快/准"这一对，不然"开伞"只是一个名字，玩家读不出它在换什么。 */
+    const morphRow=document.getElementById('morphRow');
+    if(morphRow){ morphRow.style.display = st.modeFeature? 'flex':'none';
+      const mb=document.getElementById('hMorph');
+      if(mb){ mb.textContent = st.morph
+        ? '开伞 '+st.air.toFixed(1)+' · 准'+(st.liftMax>0? ' · 这次抬升 +'+Math.round(st.liftMax)+'m':'')
+        : '收翼 '+st.air.toFixed(1)+' · 快 · 抢时间';
+        mb.style.color = st.morph? '#9fd8e8' : '#ffd9a8';
+        mb.style.textShadow = st.morphFlash>0.35? '0 0 12px rgba(159,216,232,.9)' : 'none'; }
+      const bt=document.getElementById('btnMorph');
+      if(bt){ bt.style.display = st.modeFeature? 'block':'none';
+        bt.textContent = st.morph? '收翼' : '开伞'; } }
+    /* 速度带：把"哪一段速度才有加分"画出来。两个阈值分别属于两个形态，
+       中间带（21.4 附近）两边都吃不到 —— 不写出来，F 就只是一个更慢的减速键。 */
+    const bandRow=document.getElementById('bandRow'), sb=document.getElementById('spdBand');
+    if(bandRow && sb){ const show=!!(st.tube && st.alive);
+      bandRow.style.display = show? 'flex':'none'; sb.style.display = show? 'block':'none';
+      if(show){ const nd=document.getElementById('spdNeedle');
+        if(nd) nd.style.left=(Math.max(0,Math.min(1,(st.air-10)/20))*100).toFixed(1)+'%';
+        const inSlow=st.air<=MODE.SLOW_MAX;
+        const inFast=st.tubeShape==='flow'? st.air>=FLOW.FAST_MIN : !inSlow;
+        const hb=document.getElementById('hBand');
+        hb.textContent = st.tubeShape==='flow'
+          ? (inSlow? '慢速带 · 窄口 ×'+FLOW.NARROW_X : (inFast? '冲刺带 · 宽口 ×'+FLOW.FAST_X : '中间带 · 没有加成'))
+          : (inSlow? '慢速带 · 窄口 ×'+MODE.SLOW_X : '抢时间带 · 续时靠穿口');
+        hb.style.color = inSlow? '#9fd8e8' : (inFast? '#ffc98a' : '#c9d4c8'); } }
+    /* 风线层：空速的屏幕证据，开伞时稀一档（第四个证据之外再加一层体感） */
+    const wl=document.getElementById('windlines');
+    if(wl){ const fl = (st.tube && st.alive)? Math.max(0,Math.min(1,(st.air-15)/12)) : 0;
+      wl.style.opacity = (fl*(st.modeFeature? (1-0.55*st.morphA) : 1)*0.85).toFixed(2); }
+    const tg=mkTarget; mkAlign=0;
+    const okLand=st.landReady && st.landReady.ok===1;
+    const whyLand=(st.landReady && st.landReady.why)||'按空格改平';
+    /* 段别按"最近 2 秒的最低离地高度"判：直接飞过山脊时 agl 会从 40 跳到 120，
+       段别来回翻，指令行在"落地"与"穿环"之间打架——玩家最后十秒反而看不懂要做什么。
+       已经按了 E（着陆模式）就一直锁在 land 段：那是玩家的承诺，不该被地形取消。 */
+    aglBand = Math.min(st.agl, aglBand + 20*dt);
+    const bandAgl = Math.min(st.agl, aglBand);
+    const phase = !st.alive ? 'fly' : (flare>0 ? 'land'
+      : st.inThermal ? 'fly' : (bandAgl<50 ? 'land' : bandAgl<130 ? 'prep' : 'fly'));
+
+    const cashNow=cashOf(st.agl);
+    /* 进近还剩几秒：按 E 之后玩家面对的是十几秒的"保持别动"，没有读数就会怀疑系统卡住。
+       沉降接近 0（在气流里被抬着）就不给数，免得报出负数或无穷。 */
+    const etaS = st.sink>0.8? Math.max(1, Math.round(st.agl/st.sink)) : null;
+    const etaTxt = etaS===null? '正在被抬起' : '约 '+etaS+'s 后接地';
+    /* 还没按 E 时也给"落地要几秒"：进近时长主要由按下 E 的高度决定（拉杆进近的实测
+       沉降约 1.4 m/s：50m 进近 25–35s、90m 59–73s，land-check4）。只报"能兑多少分"会诱导
+       玩家在 130m 就按 E，换来一段一分钟的落地。除数从 2.4 收到 1.5 是因为旧估算
+       系统性偏快一半，玩家按完 E 才发现"还要这么久"。 */
+    const estLand = Math.max(5, Math.round(bandAgl/1.5));
+    const lc=document.getElementById('landCue');
+    /* 指令行分三段，避免"最后一刻两个指令打架"：
+       fly  —— 高度够机动：跟着航线走；
+       prep —— <130m：环照指，但同时把"现在落地能兑多少分"摆出来，让"下一步目标"是个选择题而不是猜谜；
+       land —— <50m：高度不够再穿一个环，指令行交给怎么兑现高度。
+       在气流里不进着陆段：那里高度可再生，喊落地会把机制路径打断。 */
+    /* 按了 E 但地面还在很远下方：这不是"窗口没就绪"，而是地形在脚下往下走。
+       给一条可执行的话（往前飞、往低处找平地），而不是反复说"太快/坡度未改平"。 */
+    const farGround = flare>0 && st.agl>70;
+    const landTxt = farGround? '地面还在下方 '+Math.round(st.agl)+'m · 往低处飞'
+      : okLand? '落地窗口 · 保持航向 · '+etaTxt : '落地中 · '+whyLand;
+    if(tg){
+      const dx=tg.x-st.pos[0], dz=tg.z-st.pos[2], dAlt=tg.y-st.pos[1];
+      const hd=Math.hypot(dx,dz);
+      let rel=Math.atan2(dx,dz)-st.yaw; rel=Math.atan2(Math.sin(rel),Math.cos(rel));
+      const sd=turnSide(rel);
+      /* 指令按玩家手里只有 A/D、W/S 这个事实来写：给"往哪压坡"，不给角度数 */
+      const turn = rel>0.16? '向左压坡' : rel<-0.16? '向右压坡' : '航向已对';
+      /* 拉杆爬 90m 在没有气流的档位里等于这个环不可能：把代价说清楚，
+         别让玩家拿空速去换一段够不着的高度（换来的是失速与坠地）。 */
+      const tooFar = dAlt > Math.max(45, st.agl*0.42);
+      const alt  = dAlt>14? (tooFar? '要爬 '+Math.round(dAlt)+'m · 得靠气流' : '拉杆爬 '+Math.round(dAlt)+'m')
+                 : -dAlt>14? '推杆放低 '+Math.round(-dAlt)+'m' : '高度已对';
+      mkAlign = (Math.abs(rel)<0.16 && Math.abs(dAlt)<16)? 1 : 0;
+      const rn=(st.tube? '口 ' : '环 ')+(tg.idx+1);
+      /* 对准条：把指令翻译成手指动作。航向条偏左=目标在屏幕左边=压 A；偏右=压 D；
+         高度条在上=环在你上面=拉杆 W，在下=推杆 S。对准的那根变绿。
+         两档共用同一条规则（ADR 0001），所以它不是组间差异的来源。 */
+      const aim=document.getElementById('aim'); if(aim) aim.style.opacity=1;
+      const ah=document.getElementById('aimH'), av=document.getElementById('aimV');
+      if(ah && av){
+        ah.style.left=(50-Math.max(-1,Math.min(1,rel/0.62))*50).toFixed(1)+'%';
+        av.style.top =(50-Math.max(-1,Math.min(1,dAlt/70))*50).toFixed(1)+'%';
+        ah.style.background = Math.abs(rel)<0.16? '#9fe8c4' : '#ffc98a';
+        av.style.background = Math.abs(dAlt)<16? '#9fe8c4' : (dAlt>0? '#8fd0e0' : '#ffc98a');
+      }
+      const g=document.getElementById('guide');
+      const ringTxt = Math.abs(rel)>2.05? (sd<0? '掉头 · 往左压坡' : '掉头 · 往右压坡')+'（'+rn+' '+Math.round(hd)+'m）'
+        : hd<70? (mkAlign? rn+' 对准了 · 保持航向穿过去' : rn+' 就在前面 · '+turn)
+        : '下一个 '+rn+' · '+Math.round(hd)+'m · '+turn+' · '+alt;
+      if(phase==='land'){
+        g.textContent = flare>0? landTxt : '按 E 兑现 '+cashNow+' 分（约 '+estLand+'s 落地）· 空格改平';
+        g.style.color = (!farGround && okLand)? '#9fe8c4' : '#ffc98a';
+        lc.textContent = flare>0? landTxt : '按 E 兑现 '+cashNow+' 分 · 约 '+estLand+'s';
+        lc.style.opacity = 1;
+        document.getElementById('hTarget').textContent = rn+' '+Math.round(hd)+'m · 先落地';
+      } else {
+        g.textContent = phase==='prep'? ringTxt+' · 可按 E 兑现 '+cashNow+' 分' : ringTxt;
+        g.style.color = mkAlign? '#9fe8c4' : '#c9d4c8';
+        lc.textContent = '高度 '+Math.round(st.agl)+'m · 按 E 兑 '+cashNow+' 分 · 落地约 '+estLand+'s' + (st.agl>CASH_KNEE? ' · 高度留着头穿环更划算' : '');
+        lc.style.opacity = phase==='prep'? (flare>0?1:0.62) : 0;
+        document.getElementById('hTarget').textContent =
+          rn+' · '+Math.round(hd)+'m '+(dAlt>12?'↑'+Math.round(dAlt) : -dAlt>12?'↓'+Math.round(-dAlt):'平');
+      }
+      lc.style.borderColor = okLand? 'rgba(159,232,196,.75)' : 'rgba(255,178,96,.6)';
+      lc.style.color = okLand? '#c9f0dd' : '#ffe1bd';
+      document.getElementById('landRow').style.display = phase==='fly'? 'none' : 'flex';
+      document.getElementById('hLand').textContent = farGround? '地面远 · 往低处飞'
+        : (okLand? '就绪 · 拉杆落地' : whyLand);
+      document.getElementById('hLand').style.color = (!farGround && okLand)? '#9fe8c4' : '#ffc98a';
+    } else {
+      document.getElementById('guide').textContent = st.tube? '赛道穿完 · 按 E 落地兑现剩余高度' : '跟着亮青色的环飞';
+      document.getElementById('hTarget').textContent='—';
+      const aim0=document.getElementById('aim'); if(aim0) aim0.style.opacity=0.3;
+      document.getElementById('landRow').style.display='none';
+      document.getElementById('landCue').style.opacity=0;
+    }
+  }
+  paintMarkers();
+  requestAnimationFrame(frame);
+}
+function startPlay(){ gated=false; document.getElementById('intro').style.display='none';
+  newSession(); const touch=matchMedia('(pointer:coarse)').matches;
+  toast(st.tube
+    ? (st.tubeShape==='flow'
+        ? (st.modeFeature
+            ? (touch?'宽口按「收翼」冲 · 窄口按「开伞」对正':'宽口收翼冲 ×'+FLOW.FAST_X+' · 窄口开伞对正 ×'+FLOW.NARROW_X+' · 按 F 换形态')
+            : (touch?'▼ 推杆冲宽口 · ▲ 拉杆对正窄口':'推杆冲宽口 · 拉杆对正窄口 · 穿一道续 '+FLOW.BONUS+'s'))
+        : (st.modeFeature
+            ? (touch?'▼ 收翼抢时间 · 按「开伞」对正窄口':'S 收翼抢时间 · F 开伞对正 · 穿洞续 '+TUBE.BONUS+'s')
+            : (touch?'▼ 推杆抢时间 · ▲ 拉杆对正窄口':'S 推杆抢时间 · W 拉杆对正窄口 · 穿洞续 '+TUBE.BONUS+'s')))
+    : (touch?'底部按钮 · 拖拽屏幕':'穿青色环得分 · W 拉杆 · A/D 转向 · E 着陆模式')); }
+const btnStart=document.getElementById('btnStart');
+if(btnStart) btnStart.onclick=startPlay;
+function introCopy(){ const tube=!!st.tube, flow=st.tubeShape==='flow';
+  const set=(id,v)=>{ const e=document.getElementById(id); if(e) e.textContent=v; };
+  for(const id of ['introTube','introFlow','introFree']) document.getElementById(id).style.display='none';
+  if(flow){
+    document.getElementById('introTitle').textContent='闸门线挑战';
+    document.getElementById('introSub').textContent='横穿 ' + FLOW.GATES + ' 道闸门 · 开局 ' + FLOW.CLOCK +
+      ' 秒、穿一道续 ' + FLOW.BONUS + ' 秒 · 一局约 70–95 秒（跑完或超时结束）';
+    const nk=Object.keys(FLOW.NARROW).map(Number).sort((x,y)=>x-y);
+    const dia=nk.map(i=>FLOW.NARROW[i]*2);
+    set('fGates',FLOW.GATES); set('fGates2',FLOW.GATES);
+    set('fGrad',(FLOW.GRAD*180/Math.PI).toFixed(1)); set('fLong',FLOW.LEG_LONG); set('fShort',FLOW.LEG_SHORT);
+    set('fRing',FLOW.RING*2); set('fNarrow',Math.min.apply(null,dia)+'–'+Math.max.apply(null,dia));
+    set('fFastMin',FLOW.FAST_MIN); set('fFastX',FLOW.FAST_X);
+    set('fSlow',MODE.SLOW_MAX); set('fSlowX',FLOW.NARROW_X);
+    set('fClock',FLOW.CLOCK); set('fBonus',FLOW.BONUS); set('fFastTime',FLOW.FAST_TIME);
+    set('fUnlock',FLOW.UNLOCK);
+    set('fVtuck',MODE.V_TUCK); set('fVcan',MODE.V_CAN);
+    const fm=document.getElementById('fMode');
+    if(fm) fm.style.display = st.modeFeature? 'block':'none';
+    document.getElementById('introFlow').style.display='block';
+  } else if(tube){
+    document.getElementById('introTitle').textContent = '竖管挑战';
+    document.getElementById('introSub').textContent = '从塔顶跳下 · 沿螺旋往下穿 ' + TUBE.GATES + ' 个洞 · 开局 ' +
+      TUBE.CLOCK + ' 秒、穿一口续 ' + TUBE.BONUS + ' 秒 · 一局约 90–115 秒（跑完或超时结束）';
+    const nr=TUBE.NARROW, ki=Object.keys(nr).map(Number).sort((x,y)=>x-y);
+    set('tGates',TUBE.GATES); set('tGates2',TUBE.GATES); set('tClock',TUBE.CLOCK);
+    set('tBonus',TUBE.BONUS); set('tUnlock',TUBE.UNLOCK);
+    set('tNarrow',ki.map(i=>nr[i]*2).join(' → ')+'m');
+    set('tNarrowIdx',ki.map(i=>i+1).join('、')); set('tRing',TUBE.RING*2+'m');
+    const me=document.getElementById('tMode');
+    if(me){ me.style.display = st.modeFeature? 'block':'none';
+      if(st.modeFeature){ set('tSlow',MODE.SLOW_MAX); set('tSlowX',MODE.SLOW_X);
+        set('tVtuck',MODE.V_TUCK); set('tVcan',MODE.V_CAN); } }
+    document.getElementById('introTube').style.display='block';
+  } else {
+    document.getElementById('introTitle').textContent='御风';
+    document.getElementById('introSub').textContent='一局约 60–120 秒（高度花完就结束）· 一次下落，一次选择';
+    document.getElementById('introFree').style.display='block';
+  }
+}
+newSession(); introCopy();
+if(btnStart){ gated=true; st.alive=false; document.getElementById('intro').style.display='flex'; }
+requestAnimationFrame(frame);
+window.__gliderLab={ sessions:()=>sessions, st, VARS, newSession, endSession, wilsonInterval, levelStats, verdictOf, params:PARAMS };
+window.__gliderPlay={ start:startPlay, sessions:()=>sessions, st, isGated:()=>gated, pid:()=>PID, survey:SURVEY };
+window.__gliderLab.audio=()=>({ state:AC?AC.state:'none', muted, gain:humGain?humGain.gain.value:0 });
+
+</script>
+</body>
+</html>
