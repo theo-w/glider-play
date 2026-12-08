@@ -135,11 +135,17 @@ canvas#gl{touch-action:none}
 #intro{position:fixed;inset:0;display:none;align-items:center;justify-content:center;
   background:rgba(6,12,15,.86);pointer-events:auto;z-index:12}
 #intro .box{width:min(470px,88vw);background:#101f24;border:1px solid rgba(244,239,230,.2);
-  border-radius:16px;padding:20px 24px;max-height:88vh;overflow:auto}
+  border-radius:16px;padding:20px 24px 0;max-height:88vh;overflow:hidden;
+  display:flex;flex-direction:column}
+/* 正文自己滚、开始按钮钉在卡片底部：手机上正文有四百多字，按钮原本落在折叠线以下
+   （393×727 要往下滚 219px、360×640 要滚 368px 才看得到），而卡片没有任何滚动提示。 */
+#introScroll{flex:1 1 auto;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch}
 #intro h2{margin:0 0 6px;font-size:19px;color:#ffd9a8;letter-spacing:.1em}
 #intro .sub{color:#8e9b91;font-size:11.5px;letter-spacing:.06em;margin:0 0 10px}
 #intro ol{margin:8px 0 14px;padding-left:20px;color:#c7cfc6;font-size:13px;line-height:1.85}
-#intro .go{padding:10px 20px;background:var(--amber);border-color:#ffb077;color:#2a1206;font-size:14px}
+#intro .go{align-self:flex-start;flex:0 0 auto;margin:10px 0 16px;
+  padding:10px 20px;background:var(--amber);border-color:#ffb077;color:#2a1206;font-size:14px}
+@media (max-width:860px){#intro .go{align-self:stretch;padding:12px 20px}}
 #intro .meta{color:#8e9b91;font-size:11px;line-height:1.6;margin-top:12px}
 #dbar{position:fixed;right:12px;bottom:12px;display:none;gap:8px;z-index:8;pointer-events:auto;
   align-items:center;font-size:11px;color:#8e9b91}
@@ -194,6 +200,7 @@ canvas#gl{touch-action:none}
 <div id="landCue">按 E 兑现高度</div>
 
 <div id="intro"><div class="box">
+  <div id="introScroll">
   <h2 id="introTitle">御风</h2>
   <div class="sub" id="introSub">一局约 60–120 秒（高度花完就结束）· 一次下落，一次选择</div>
   <div id="introFree"><ol>
@@ -213,8 +220,16 @@ canvas#gl{touch-action:none}
     <li id="fMode" style="display:none"><b>按 F 在空中换形态</b>：<b>收翼</b>=翼面收成一根针，配平约 <span id="fVtuck">25.5</span> m/s（冲长段、抢时间、转弯大）；<b>开伞</b>=伞翼在头顶张开，配平约 <span id="fVcan">17.4</span> m/s（对正窄口、转得紧，开伞那一刻把俯冲攒的速度换成一次抬升）。<b>时间在倒数</b>：开局 <span id="fClock">15</span> 秒，穿一道续 <span id="fBonus">5.4</span> 秒，<b>宽口冲刺那一下多续 <span id="fFastTime">2.6</span> 秒</b> —— 一直开伞会把表耗空，一直收翼能跑完但拿不到窄口那一份 ×1.8。</li>
     <li><b>连击满 <span id="fUnlock">8</span> 解锁飞翼套装</b>（翼面与航迹换色），跑完 <span id="fGates2">10</span> 道按 <b>E</b> 把剩余高度兑成积分；名次 D→S 和历史最佳记在这台设备上。</li>
   </ol></div>
-  <button class="go" id="btnStart">开始飞翔</button>
+  <div id="introShaft" style="display:none"><ol>
+    <li><b>这是一口竖井，不是横着飞</b>：你从约 <span id="sTop">300</span> 米高处开始往下掉，<span id="sGates">8</span> 道遗迹口<b>竖着堆在你正下方</b>，每两道之间落差约 <span id="sDrop">30</span> 米。屏幕上<b>亮青色的那个口</b>就是下一个目标，左上角写着它是<b>第几口</b>、还有多深、要往哪压。</li>
+    <li><b>口不在你正下方，而且越往下越小</b>：前两口是正对着的，第 <span id="sOff">3、4、5、6</span> 口偏出去 <span id="sOffM">8</span> 米（一半偏右、一半偏左）—— 松手就直落，得用 <b>◀▶ / A D</b> 主动压过去。常规口直径 <span id="sRing">32</span> 米，第 <span id="sNarrowIdx">3、5、7</span> 口收成 <span id="sNarrow">24 → 24 → 20m</span>，最后一口只剩 <span id="sLast">18</span> 米，它是唯一让你出井的口。</li>
+    <li><b>大口要冲、小口要对正</b>：常规口要空速 <b><span id="sFastMin">18</span> m/s 以上</b>穿过才有 <span id="sFastX">1.7</span>×；收成小口的那几口要 <b><span id="sSlow">20.5</span> m/s 以内</b>才有 <span id="sSlowX">1.8</span>×。<b>时间在倒数</b>：开局 <span id="sClock">10</span> 秒，穿一口续 <span id="sBonus">3.6</span> 秒、冲的那一下多续 <span id="sFastTime">1.6</span> 秒，最多存 <span id="sClockMax">16</span> 秒。</li>
+    <li id="sMode" style="display:none"><b>按 F 在空中换形态</b>：<b>收翼</b>＝约 <span id="sVtuck">24</span> m/s，掉得快、转弯大；<b>开伞</b>＝约 <span id="sVcan">10.5</span> m/s，掉得慢、转得紧，开伞那一刻把俯冲攒的速度换成一次抬升。小口要用开伞才慢得下来。</li>
+    <li><b>出井以后是滑翔，剩下的高度要自己兑</b>：穿过最后一口自动开伞，之后全是滑翔 —— <b>按 E</b>（触屏点「落地」）把剩余高度兑成积分，<b>不按就是 0 分</b>。<b>连击满 <span id="sUnlock">8</span></b> 解锁飞翼套装；名次 D→S 和历史最佳记在这台设备上。</li>
+  </ol></div>
   <div class="meta">屏幕中心的圆点 = 你去的方向 · 青线连到下一个环 · 淡青管道 = 进近方向 · 淡青点 = 压坡后 2 秒的位置 · 穿窄缝有加分 · 擦环会告诉你偏出几米<br><div id="metaTouch" style="display:none"><b>触屏操作</b>：拖拽屏幕=转向/俯仰 · 底部按钮排（排不下会自动换行）：◀▶ 转向 · ▲▼ 俯仰 · <b>「改平」</b>输入归零 · <b>「倾」</b>陀螺仪转向（需系统浏览器打开）· <b>开伞/收翼</b>换形态 · <b>「落地」</b>把高度兑成分数（可兑现时按钮会变橙）· 右下 <b>AI 辅飞</b>松手自动修航线 · 右上 🔊 音效开关 · 左上 ? 随时看帮助</div><div id="metaDesk"><b>键盘操作</b>：W/S 俯仰 · A/D 滚转 · <b>空格 改平归零</b> · E 着陆模式（自动改平 · 仍可转向）· <b>F 开伞/收翼（形态档才有）</b> · R 重来 · 左上 ? 随时看帮助</div></div>
+  </div>
+  <button class="go" id="btnStart">开始飞翔</button>
 </div></div>
 
 <button id="btnHelp" title="帮助">?</button>
@@ -951,6 +966,10 @@ const MODE={TAU:0.38, SLOW_MAX:20.5, SLOW_X:1.8,
      开场卡片里那两个 m/s 从这里填，不许手抄：ADR 0010 第 8 条踩过两次"常量改了、文案没改"，
      而第一版卡片写的是设计目标 28 m/s，实测 25.5 —— 差 2.5 m/s 就是每口差 0.5 秒的节奏规划。 */
   V_TUCK:25.5, V_CAN:17.4};
+/* 形态文案里该报哪个速度：俯冲井的坠落速度是 SHAFT 自己定的（收翼 24 / 开伞 10.5，见 plungeStep），
+   不是滑翔档那两个实测配平值。卡片与开伞提示都从这里取，别手抄 —— 手抄过一次就错了一档。 */
+function modeVs(){ return st.tubeShape==='shaft'? SHAFT.TUCK_V : MODE.V_TUCK; }
+function modeVc(){ return st.tubeShape==='shaft'? SHAFT.CAN_V : MODE.V_CAN; }
 /* 横向闸门链（ADR 0012）：把"加速—滑翔—减速"三拍从竖管里搬到一条横穿世界的下降闸门线上。
    为什么必须换几何：上一轮在竖管里实测（work/mode-check.json，4 种子 × 24 局/档）——
      全程开伞 9.44 口 Δ+2.25[+1.33,+3.20]、坠地 0%；全程收翼 1.56 口 Δ−5.62、超时 94%。
@@ -1633,8 +1652,8 @@ function morphToggle(){
   st.morphFlash=1;
   if(st.morph){ st.liftBase=st.pos[1]; st.liftMax=0; } else st.liftBase=null;
   markInput();
-  toast(st.morph? ('开伞 · 伞翼张开 · '+st.air.toFixed(1)+' → '+MODE.V_CAN+' m/s · 把俯冲攒的速度换成一次抬升')
-                : ('收翼 · 翼面收成针 · '+st.air.toFixed(1)+' → '+MODE.V_TUCK+' m/s · 抢时间与冲宽口'));
+  toast(st.morph? ('开伞 · 伞翼张开 · '+st.air.toFixed(1)+' → '+modeVc()+' m/s · 把俯冲攒的速度换成一次抬升')
+                : ('收翼 · 翼面收成针 · '+st.air.toFixed(1)+' → '+modeVs()+' m/s · 抢时间与冲宽口'));
   audioPing(st.morph? 520 : 300);
 }
 let targetRing=null, mkBuf='', mkTherm=null, mkTarget=null, mkAlign=0, mkSide=0;
@@ -2031,13 +2050,17 @@ function endSession(gentle, reason){
   if(gyro.used && !/\|gyro$/.test(current.device||'')) current.device=(current.device||'')+'|gyro';
   sessions.push(current); save(); endTs=Date.now();
   const sb=document.getElementById('sendBar'); if(sb) sb.style.display='flex';
-  document.getElementById('mTitle').textContent = gentle? '安全着陆 · 高度已兑现'
+  /* 标题跟着实际兑现走。出井自动开伞之后，接地那一瞬的速度/下沉/姿态往往整整齐齐落在
+     软着陆窗口里，所以"没按过 E"也能判安全着陆 —— 但兑现是按按过 E 那一刻的高度算的，
+     那种情况现金是 0。旧写法会让同一张卡片自相矛盾："高度已兑现" + "落地兑现 +0"。 */
+  const cashed = gentle && current.cash>0;
+  document.getElementById('mTitle').textContent = gentle? (cashed? '安全着陆 · 高度已兑现':'安全着陆 · 高度没兑现')
     : (reason==='timeout'? '时间到 · 赛道得分已记' : '坠地');
   document.getElementById('mNum').innerHTML =
     `时长 <b>${current.dur}s</b> · 积分 <b>${current.score}</b><br>`+
     `穿环 <b>${current.rings}</b> · 最高高度 <b>${current.peak}m</b>`+
     (current.thermalFrac>0?` · 气流占比 <b>${Math.round(current.thermalFrac*100)}%</b>`:'')+
-    (gentle? ` · 落地兑现 <b>+${current.cash}</b>` : '')+
+    (gentle? ` · 落地兑现 <b>+${current.cash}</b>`+(cashed?'':'（没按 E · 剩下的白给）') : '')+
     (st.tube? `<br>赛道名次 <b>${current.rank}</b> · 穿口 <b>${current.rings}/${course().GATES}</b>`+
       ` · 连击上限 <b>${current.streakMax}</b> · 剩余时间 <b>${current.clockLeft}s</b>`+
       (current.best? ` · 历史最佳 <b>${current.best.score}</b>（${current.best.rank}）` : ' · 还没有历史成绩') : '');
@@ -2779,23 +2802,29 @@ const btnStart=document.getElementById('btnStart');
 if(btnStart) btnStart.onclick=startPlay;
 function introCopy(){ const tube=!!st.tube, flow=flowLike(), dive=st.tubeShape==='dive', shaft=st.tubeShape==='shaft';
   const set=(id,v)=>{ const e=document.getElementById(id); if(e) e.textContent=v; };
-  for(const id of ['introTube','introFlow','introFree']) document.getElementById(id).style.display='none';
+  for(const id of ['introTube','introFlow','introShaft','introFree']) document.getElementById(id).style.display='none';
   if(shaft){
+    /* 俯冲井有自己的一段文案：这一档是垂直往下掉，借用闸门线那段会让玩家读到
+       "横穿的闸门线 / 缓降的线"，和标题的"垂直往下"自相矛盾（口数、偏移、收窄、时限也不同）。 */
+    const topH=Math.round((st.rings[0].y-terrainH(st.rings[0].x,st.rings[0].z))/5)*5;
     document.getElementById('introTitle').textContent='俯冲井挑战';
-    document.getElementById('introSub').textContent='从约 '+Math.round((st.rings[0].y-terrainH(st.rings[0].x,st.rings[0].z))/5)*5+
-      ' 米垂直往下 · 穿 '+SHAFT.GATES+' 口竖着堆的遗迹 · 开局 '+SHAFT.CLOCK+' 秒、穿一口续 '+SHAFT.BONUS+
+    document.getElementById('introSub').textContent='从约 '+topH+' 米垂直往下 · 穿 '+SHAFT.GATES+' 口竖着堆的遗迹 · 开局 '+SHAFT.CLOCK+' 秒、穿一口续 '+SHAFT.BONUS+
       ' 秒 · 出井自动开伞、滑翔落地兑现 · 一局约 60–90 秒';
-    set('fGates',SHAFT.GATES); set('fGates2',SHAFT.GATES);
-    set('fGrad','≈90°'); set('fLong',SHAFT.DROP); set('fShort',SHAFT.RING*2);
-    set('fRing',SHAFT.RING*2); set('fNarrow',(SHAFT.LAST_R*2)+'–'+(SHAFT.RING*2));
-    set('fFastMin',SHAFT.FAST_MIN); set('fFastX',SHAFT.FAST_X);
-    set('fSlow',MODE.SLOW_MAX); set('fSlowX',SHAFT.NARROW_X);
-    set('fClock',SHAFT.CLOCK); set('fBonus',SHAFT.BONUS); set('fFastTime',SHAFT.FAST_TIME);
-    set('fUnlock',SHAFT.UNLOCK);
-    set('fVtuck',MODE.V_TUCK); set('fVcan',MODE.V_CAN);
-    const fm3=document.getElementById('fMode');
-    if(fm3) fm3.style.display = st.modeFeature? 'block':'none';
-    document.getElementById('introFlow').style.display='block';
+    const on=Object.keys(SHAFT.OFF).map(Number).filter(i=>SHAFT.OFF[i]!==0).sort((x,y)=>x-y);
+    const nk=Object.keys(SHAFT.NARROW).map(Number).sort((x,y)=>x-y);
+    set('sTop',topH); set('sGates',SHAFT.GATES); set('sDrop',SHAFT.DROP);
+    set('sRing',SHAFT.RING*2); set('sLast',SHAFT.LAST_R*2);
+    set('sNarrowIdx',nk.map(i=>i+1).join('、'));
+    set('sNarrow',nk.map(i=>SHAFT.NARROW[i]*2).join(' → ')+'m');
+    set('sOff',on.map(i=>i+1).join('、')); set('sOffM',Math.abs(SHAFT.OFF[on[0]]));
+    set('sFastMin',SHAFT.FAST_MIN); set('sFastX',SHAFT.FAST_X);
+    set('sSlow',MODE.SLOW_MAX); set('sSlowX',SHAFT.NARROW_X);
+    set('sClock',SHAFT.CLOCK); set('sBonus',SHAFT.BONUS); set('sFastTime',SHAFT.FAST_TIME);
+    set('sClockMax',SHAFT.CLOCK_MAX); set('sUnlock',SHAFT.UNLOCK);
+    set('sVtuck',modeVs()); set('sVcan',modeVc());
+    const sm=document.getElementById('sMode');
+    if(sm) sm.style.display = st.modeFeature? 'block':'none';
+    document.getElementById('introShaft').style.display='block';
   } else if(flow){
     document.getElementById('introTitle').textContent='闸门线挑战';
     document.getElementById('introSub').textContent='横穿 ' + FLOW.GATES + ' 道闸门 · 开局 ' + FLOW.CLOCK +
