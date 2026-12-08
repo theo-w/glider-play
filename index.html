@@ -15,7 +15,9 @@ html,body{margin:0;height:100%;background:#0b1418;color:var(--paper);
   font-family:"Songti SC","Noto Serif SC",Georgia,serif;overflow:hidden}
 #gl{position:fixed;inset:0;width:100%;height:100%;display:block}
 .overlay{position:fixed;pointer-events:none;user-select:none}
-#hud{top:16px;left:16px;font-size:13px;line-height:1.5;letter-spacing:.02em;
+/* left 从 16 挪到 58：左上角那颗 34 像素的问号按钮（#btnHelp 在 top/left 12）一直压在读数面板
+   第一行上 —— 滑雪关标题「滑雪状态」被盖掉半个字，窄屏上「已滑距离」也一样。挪开而不是缩小面板。 */
+#hud{top:16px;left:58px;font-size:13px;line-height:1.5;letter-spacing:.02em;
   background:linear-gradient(180deg,rgba(8,16,20,.72),rgba(8,16,20,.28));
   border:1px solid rgba(244,239,230,.16);border-radius:10px;padding:10px 14px;min-width:186px}
 #hud b{font-weight:600;color:#ffd9a8}
@@ -111,7 +113,12 @@ button.warn{background:var(--amber);border-color:#ffb077;color:#2a1206}
 .rate{display:flex;gap:7px;margin:8px 0 14px}
 .rate button{flex:1;padding:8px 0}
 #touch{position:fixed;left:14px;bottom:14px;display:none;gap:8px;pointer-events:auto;z-index:5;flex-wrap:wrap;max-width:calc(100vw - 28px)}
-#touch button{width:56px;height:56px;font-size:15px;touch-action:none}
+/* 触屏键要自带深色底：继承下来的按钮底色是 rgba(244,239,230,.08)（几乎全透的浅白），
+   配浅白字在深色界面上刚好，可滑雪关整个背景是白雪 —— 第一版手机截图里这排键完全看不见。
+   深色底 + 略亮的描边在雪地和天空上都读得出来，所有关卡一起受益。 */
+#touch button{width:56px;height:56px;font-size:15px;touch-action:none;
+  background:rgba(6,12,15,.72);border-color:rgba(244,239,230,.30)}
+#touch button:active{background:rgba(6,12,15,.9)}
 #touch button.on{color:#e0752f;border-color:#e0752f}
 #touch button.cta{border-color:#e0752f;color:#e0752f;box-shadow:0 0 12px rgba(224,117,47,.55)}
 canvas#gl{touch-action:none}
@@ -122,7 +129,7 @@ canvas#gl{touch-action:none}
 #helpModal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,12,15,.86);pointer-events:auto;z-index:12}
 #panelToggle{display:none;margin-left:8px;font-size:10.5px;padding:3px 7px}
 @media (max-width:880px){
-  #hud{top:10px;left:10px;font-size:11.5px;padding:7px 9px;min-width:150px}
+  #hud{top:10px;left:54px;font-size:11.5px;padding:7px 9px;min-width:150px}
   #panel{top:auto;left:8px;right:8px;bottom:84px;width:auto;max-height:38vh;padding:10px 12px;font-size:12px}
   #panel.min > *:not(.keep){display:none}
   #panelToggle{display:inline-block}
@@ -166,13 +173,13 @@ canvas#gl{touch-action:none}
 <canvas id="gl"></canvas>
 
 <div class="overlay" id="hud">
-  <div class="k">飞行状态</div>
-  <div class="row"><span>高度 AGL</span><b><span id="hAlt">0</span> m</b></div>
-  <div class="row"><span>空速</span><b><span id="hSpd">0</span> m/s</b></div>
+  <div class="k" id="hudK">飞行状态</div>
+  <div class="row"><span id="hAltLabel">高度 AGL</span><b><span id="hAlt">0</span> m</b></div>
+  <div class="row"><span id="hSpdLabel">空速</span><b><span id="hSpd">0</span> m/s</b></div>
   <div class="row"><span id="hSinkLabel">下降率</span><b><span id="hSink">0</span> m/s</b></div>
-  <div class="row"><span>升阻比</span><b><span id="hLD">0</span></b></div>
+  <div class="row" id="ldRow"><span>升阻比</span><b><span id="hLD">0</span></b></div>
   <div class="row"><span>积分</span><b><span id="hScore">0</span></b></div>
-  <div class="row"><span>航线</span><b id="hRoute">—</b></div>
+  <div class="row" id="routeRow"><span>航线</span><b id="hRoute">—</b></div>
   <div class="row" id="clockRow" style="display:none"><span>赛道倒计时</span><b id="hClock">—</b></div>
   <div class="row" id="morphRow" style="display:none"><span>形态</span><b id="hMorph">—</b></div>
   <div id="spdBand"><i id="spdNeedle"></i></div>
@@ -180,8 +187,8 @@ canvas#gl{touch-action:none}
   <div class="row"><span>下一个目标</span><b id="hTarget">—</b></div>
   <div id="guide">跟着亮青色的环飞</div>
   <div id="aim">
-    <div class="col"><div class="lab">航向 A/D</div><div class="h"><i id="aimH"></i></div></div>
-    <div class="col"><div class="lab">高度 W/S</div><div class="v"><i id="aimV"></i></div></div>
+    <div class="col"><div class="lab" id="aimHLab">航向 A/D</div><div class="h"><i id="aimH"></i></div></div>
+    <div class="col"><div class="lab" id="aimVLab">高度 W/S</div><div class="v"><i id="aimV"></i></div></div>
   </div>
   <div class="row"><span>会话</span><b><span id="hTime">0</span>s</b></div>
   <div class="row" id="landRow" style="display:none"><span>落地窗口</span><b id="hLand">—</b></div>
@@ -227,7 +234,14 @@ canvas#gl{touch-action:none}
     <li id="sMode" style="display:none"><b>按 F 在空中换形态</b>：<b>收翼</b>＝约 <span id="sVtuck">24</span> m/s，掉得快、转弯大；<b>开伞</b>＝约 <span id="sVcan">10.5</span> m/s，掉得慢、转得紧，开伞那一刻把俯冲攒的速度换成一次抬升。小口要用开伞才慢得下来。</li>
     <li><b>出井以后是滑翔，剩下的高度要自己兑</b>：穿过最后一口自动开伞，之后全是滑翔 —— <b>按 E</b>（触屏点「落地」）把剩余高度兑成积分，<b>不按就是 0 分</b>。<b>连击满 <span id="sUnlock">8</span></b> 解锁飞翼套装；名次 D→S 和历史最佳记在这台设备上。</li>
   </ol></div>
-  <div class="meta">屏幕中心的圆点 = 你去的方向 · 青线连到下一个环 · 淡青管道 = 进近方向 · 淡青点 = 压坡后 2 秒的位置 · 穿窄缝有加分 · 擦环会告诉你偏出几米<br><div id="metaTouch" style="display:none"><b>触屏操作</b>：拖拽屏幕=转向/俯仰 · 底部按钮排（排不下会自动换行）：◀▶ 转向 · ▲▼ 俯仰 · <b>「改平」</b>输入归零 · <b>「倾」</b>陀螺仪转向（需系统浏览器打开）· <b>开伞/收翼</b>换形态 · <b>「落地」</b>把高度兑成分数（可兑现时按钮会变橙）· 右下 <b>AI 辅飞</b>松手自动修航线 · 右上 🔊 音效开关 · 左上 ? 随时看帮助</div><div id="metaDesk"><b>键盘操作</b>：W/S 俯仰 · A/D 滚转 · <b>空格 改平归零</b> · E 着陆模式（自动改平 · 仍可转向）· <b>F 开伞/收翼（形态档才有）</b> · R 重来 · 左上 ? 随时看帮助</div></div>
+  <div id="introSki" style="display:none"><ol>
+    <li><b>这是一条雪坡赛道</b>：从山顶踩单板往下滑，坡上立着 <span id="kGates">10</span> 道<b>旗门</b>（两根杆 + 一条横幅）。屏幕上<b>亮起的那道</b>就是下一个目标，左上角写着它是<b>第几道</b>、还有多远、要往哪压板。滑过最后一道再往前 <span id="kPad">150</span> 米这一趟就收板结算。</li>
+    <li><b>坡给你速度，你的板决定快慢</b>：不按键时大约 <b><span id="kCruise">27</span> m/s</b>。<b>蹲低 W</b> 把身子收成一条线 —— 更慢的空气阻力，能冲到 <b><span id="kTuck">34</span> m/s</b>；<b>后刃刹车 S</b> 把板横过来蹭雪，能压到 <b><span id="kBrake">13</span> m/s</b>；<b>边压板边刹更慢</b>（约 <span id="kBrake2">11</span> m/s）。<b>左右压板本身也会掉速</b>（板越横越刮雪），走之字比直冲慢，这是唯一的代价。</li>
+    <li><b>宽门要冲、窄门要刹</b>：宽门（<span id="kRing">32</span> 米）要板速 <b><span id="kFastMin">27</span> m/s 以上</b>穿过去才有 <span id="kFastX">1.6</span>×；窄门（<span id="kNarrow">20</span> 米）只有刹到 <b><span id="kSlowMax">13</span> m/s 以内</b>才塞得进，才有 <span id="kSlowX">1.8</span>×。HUD 那条<b>速度带</b>告诉你现在踩在哪一段。</li>
+    <li><b>撞上石头只掉速，不会死</b>：坡上散着 <span id="kBould">90</span> 来块巨石，撞一下板速砍掉一半、连击断掉，人只是被弹开 —— 这一关没有"摔死"，只有"慢下来"。</li>
+    <li><b>时间在倒数</b>：开局 <span id="kClock">14</span> 秒，穿一道续 <span id="kBonus">4.5</span> 秒，最多存 <span id="kClockMax">22</span> 秒。<b>连击满 <span id="kUnlock">10</span> 解锁雪板套装</b>（板面换色）；名次 D→S 和历史最佳记在这台设备上。</li>
+  </ol></div>
+  <div class="meta">屏幕中心的圆点 = 你去的方向 · 青线连到下一道门 · 两道旗杆 = 一道门 · 压板会甩起雪雾 · 撞石头只掉速<br><div id="metaTouch" style="display:none"><b>触屏操作</b>：拖拽屏幕=转向/俯仰 · 底部按钮排（排不下会自动换行）：◀▶ 转向 · ▲▼ 俯仰 · <b>「改平」</b>输入归零 · <b>「倾」</b>陀螺仪转向（需系统浏览器打开）· <b>开伞/收翼</b>换形态 · <b>「落地」</b>把高度兑成分数（可兑现时按钮会变橙）· 右下 <b>AI 辅飞</b>松手自动修航线 · 右上 🔊 音效开关 · 左上 ? 随时看帮助</div><div id="metaDesk"><b>键盘操作</b>：W/S 俯仰 · A/D 滚转 · <b>空格 改平归零</b> · E 着陆模式（自动改平 · 仍可转向）· <b>F 开伞/收翼（形态档才有）</b> · R 重来 · 左上 ? 随时看帮助</div></div>
   </div>
   <button class="go" id="btnStart">开始飞翔</button>
 </div></div>
@@ -287,7 +301,8 @@ const VARS = {
     {code:'F0', tube:1, mode:1, note:'竖管赛道（对照几何 = M1 同款，形态开）'},
     {code:'F1', flow:1, mode:1, note:'横向闸门链 · 长段宽口 + 短段窄口（归因臂 · 形态开）'},
     {code:'F2', dive:1, mode:1, note:'俯冲线 · 8° 下降直线穿 7 口（归因臂 · ADR 0014）'},
-    {code:'F3', shaft:1, mode:1, note:'垂直俯冲井 · 竖着堆的遗迹穿 8 口 · 投放默认（ADR 0015）'} ] },
+    {code:'F3', shaft:1, mode:1, note:'垂直俯冲井 · 竖着堆的遗迹穿 8 口 · 投放默认（ADR 0015）'},
+    {code:'S1', ski:1, mode:0, note:'雪坡赛道 · 单板下滑穿 10 道旗门 · 坡给速度、压板转向（第二个项目）'} ] },
   terrain: { label:'地面视流', levels:[
     {code:'R0', amp:16, ridge:4,  note:'平原（弱视流）'},
     {code:'R1', amp:250, ridge:210, note:'山地（强视流）'} ] },
@@ -349,7 +364,22 @@ function vnoise(x,y){
 }
 function fbm(x,y,oct){ let s=0,a=0.5,f=1,n=0; for(let i=0;i<oct;i++){ s+=a*vnoise(x*f,y*f); n+=a; a*=0.5; f*=2.03; } return s/n; }
 let AMP = DEFAULTS.amp, RIDGE = DEFAULTS.ridge;
+/* 雪坡（滑雪关 S1）：非 null 时 terrainH 换成雪坡。坡面 = 一条往下掉的直线 +
+   细雪包 + 两侧起肩。地形网格与玩法读数都走 terrainH，所以「看到的坡」= 「算出来的坡」。 */
+let SLOPE = null;
+function skiCx(z){   /* 雪道中线：随 z 左右摆，逼玩家压板走之字 */
+  return Math.sin(z*0.0062)*78 + Math.sin(z*0.0021+1.7)*54;
+}
+function slopeH(x,z){
+  const d = x - skiCx(z);
+  let y = SLOPE.GRADE * z;                                   /* z 越小越高（往下滑 z 越大、高度越低） */
+  y += (fbm(x*0.0075+4.2, z*0.0075-2.6, 3) - 0.5) * SLOPE.BUMP;
+  const over = Math.max(0, Math.abs(d) - SLOPE.halfw);
+  y += SLOPE.shoulder * Math.pow(over, 1.35);                /* 道外起肩：爬上去自然掉速，等于软边界 */
+  return y;
+}
 function terrainH(x,z){
+  if(SLOPE) return slopeH(x,z);
   const s=0.0013;
   const base = fbm(x*s, z*s, 5)*AMP;
   const ridge = Math.pow(fbm(x*s*2.6+13.1, z*s*2.6-7.7, 3), 2.2)*RIDGE;
@@ -501,6 +531,12 @@ function buildTerrain(){
     else if(t<0.66){ const u=(t-0.32)/0.34; r=0.26+0.27*u; g=0.44-0.11*u; b=0.22+0.10*u; }
     else { const u=(t-0.66)/0.34; r=0.53+0.27*u; g=0.33+0.36*u; b=0.32+0.33*u; }
     const slope=1-N[1];
+    if(SLOPE){   /* 雪坡关：雪道内是雪，道外按原来的山地色（岩壁 / 树林），一眼能看出赛道边界 */
+      const over=Math.max(0, Math.abs(x-skiCx(z)) - SLOPE.halfw);
+      const k2=Math.max(0, Math.min(1, over/70));            /* 道边 70 米内由雪过渡到岩壁 */
+      const sr=0.90+slope*0.10, sg=0.93+slope*0.08, sb=0.97+slope*0.04;
+      r = sr+(r-sr)*k2; g = sg+(g-sg)*k2; b = sb+(b-sb)*k2;
+    }
     col[k*3]=r+slope*0.14; col[k*3+1]=g+slope*0.10; col[k*3+2]=b+slope*0.10;
   }
   const idx=new Uint32Array(SEG*SEG*6); let o=0;
@@ -739,7 +775,8 @@ const st = {
   tube:0, streak:0, streakMax:0, clock:0, timeout:0, unlock:0, tubeCenter:null,
   rank:'', clockWarn:0, clockFrozen:0, trail:[], trailT:0, flash:0, beat:0,
   modeFeature:0, morph:0, morphA:0, opens:0, tuckT:0, narrowHits:0, slowHits:0,
-  tubeShape:'', fastHits:0, liftBase:null, liftMax:0, morphFlash:0, plunge:0, plungeT:0
+  tubeShape:'', fastHits:0, liftBase:null, liftMax:0, morphFlash:0, plunge:0, plungeT:0,
+  skiV:0, skiDist:0, skiDrop0:null, skiDone:0, spray:[]   /* 滑雪关：板速 / 已滑距离 / 起点高度 / 雪雾 */
 };
 let cd0=0.05, kInd=0.055, airPrev=V_TRIM, airRate=0;
 function applyLevel(lv){
@@ -749,6 +786,10 @@ function applyLevel(lv){
      其中诱导阻力占 32%（与旧标定同一比例），所以三档 L/D 仍是纯比值比较。 */
   cd0 = 0.68*CL_TRIM/st.ldTarget; kInd = 0.32/(st.ldTarget*CL_TRIM);
   AMP = lv.amp ?? DEFAULTS.amp; RIDGE = lv.ridge ?? DEFAULTS.ridge;
+  /* 雪坡要在 buildRocks 之前就位：造石头要问 terrainH 要地面高度，问晚了石头会悬空/埋没。 */
+  /* 键名照 slopeH 里读的那几个写（GRADE/BUMP/HALFW/SHOULDER 全大写）：写成小写的 bump 会读到
+     undefined，整条雪坡的高度变成 NaN —— 地形、石头、旗门、镜头全部跟着废掉。 */
+  SLOPE = lv.ski? { GRADE:SKI.GRADE, BUMP:SKI.BUMP, halfw:SKI.HALFW, shoulder:SKI.SHOULDER } : null;
   buildRocks();
   st.thermalN = lv.n ?? DEFAULTS.nThermal;
   st.cam = CAMOVERRIDE ?? lv.cam ?? DEFAULTS.cam;
@@ -757,14 +798,17 @@ function applyLevel(lv){
   /* st.tube 的语义是"赛道模式"（倒计时/连击/名次/速度带/风线的总开关），不是"竖管"。
      闸门链也是赛道：第一版只写 lv.flow 不写 lv.tube => flow 档跑成了自由飞行，
      时钟/连击/速度带/风线全部没生效，所以横向版本读起来"没有压力"（work/intro-flow-check.mjs）。 */
-  st.tube = (lv.tube || lv.flow || lv.dive || lv.shaft) ? 1 : 0;
-  st.tubeShape = lv.tube? 'spiral' : (lv.flow? 'flow' : (lv.dive? 'dive' : (lv.shaft? 'shaft' : '')));
+  st.tube = (lv.tube || lv.flow || lv.dive || lv.shaft || lv.ski) ? 1 : 0;
+  st.tubeShape = lv.tube? 'spiral' : (lv.flow? 'flow' : (lv.dive? 'dive' : (lv.shaft? 'shaft' : (lv.ski? 'ski' : ''))));
   st.plunge=0; st.plungeT=0;
-  if(lv.tube) buildTube(); else if(lv.flow) buildFlow(); else if(lv.dive) buildDive(); else if(lv.shaft) buildShaft();
+  /* buildSki 必须排在 buildField 之后：buildField 里的 buildRoute 会把 st.rings 整条重写。 */
+  if(lv.tube) buildTube(); else if(lv.flow) buildFlow(); else if(lv.dive) buildDive();
+  else if(lv.shaft) buildShaft(); else if(lv.ski) buildSki();
   /* 形态档开关。开局一律收翼：从塔顶跳下，玩家第一件要做的事是抢速度，不是张开。 */
   st.modeFeature = lv.mode ?? 0;
   st.morph = 0; st.morphA = 0; st.opens = 0; st.tuckT = 0; st.narrowHits = 0; st.slowHits = 0;
   st.fastHits = 0; st.liftBase = null; st.liftMax = 0; st.morphFlash = 0;
+  st.skiV = 0; st.skiDist = 0; st.skiDrop0 = null; st.skiDone = 0; st.spray = [];
 }
 /* 测量确定性（ADR 0011 复盘项）：出生态抖动原来是 Math.random()，而世界几何走 prand(seed) 固定值
    => 同一条赛道、同一份物理，在不同页面加载下能读出 4-8.5 口的差别（work/tuck-speed-sweep.json）。
@@ -1044,11 +1088,37 @@ const SHAFT={GATES:8, RING:16, NARROW:{2:12,4:12,6:10}, LAST_R:9, DROP:36, TOP:3
      "画面乱转"的根因是镜头垂直朝下（没有天和地平线当参照），那一处已经用 CAM_PITCH_MIN 封住，
      所以这里把权限还回来一部分：收翼 80°/秒、开伞 115°/秒（开伞转得更紧 = 好做微调）。 */
   YR_T:1.4, YR_C:2.0};
+/* 雪坡赛道（第二个项目 S1）：不做飞行，做"一块板在坡上往下滑"。
+   速度不是按钮给的，是坡给的 —— 顺着坡掉得快，横着切出去（traverse）就慢下来；
+   压板转向本身也磨速度，所以"直线冲"与"贴门走"是一对取舍，和滑翔那条
+   「宽口冲 ×、窄口对正 ×」是同一个形状，只是把形态换成了刻雪的角度。
+   配平速度 = sqrt(9.8 × sin坡角 × GRAB ÷ DRAG)，坡比 0.40 ⇒ sin≈0.371、沿坡加速度 3.64：
+     不按键 ≈ 24 m/s、蹲低（DRAG×0.5）≈ 34（正好是 VMAX）、刹车（DRAG×3.4）≈ 13、
+     边压板边刹（DRAG×1.55×3.4）≈ 10.5 ⇒ FAST_MIN 27 = 只有蹲低才够得到，
+     SLOW_MAX 13 = 窄门必须真的刹一下才穿得进。
+   GRAB/DRAG 的比例定三档速度、GRAB 本身定"多久能加速上去"：第一版 GRAB 0.62 时
+   从起步到巡航要十几秒，整条雪道大半都在低速段，所以抬到 1.00（比例不变）。 */
+const SKI={ GATES:10, RING:16, NARROW:{3:10,6:10,9:10}, NARROW_OFF:34, SPACING:110, Z0:-620,
+  /* 坡：grade 是 dh/dz（负数 = 越往前越低），BUMP 是雪面细起伏，
+     halfw 是雪道半宽，shoulder 是道外起肩（爬上去自然掉速 = 软边界，不做墙）。 */
+  /* SHOULDER 从 0.14 降到 0.08：原来道外 100 米处肩已经抬起 68 米，屏幕两侧变成两条陡壁、
+     整条雪道读起来像峡谷而不是雪坡。0.08 同距离抬 39 米（约 21°），爬上去照样掉速（软边界还在），
+     但画面开阔。改完要重跑 ski-check 的「全程不转向」那一档，确认滑出去仍然咬人。 */
+  GRADE:-0.40, BUMP:14, HALFW:100, SHOULDER:0.08,
+  VMAX:34, VMIN:5, RIDER_H:1.1,
+  YR0:1.30, YRK:0.030, YRMIN:0.34,          /* 转向速率随速度收：越快越转不动（转弯半径 ~55m） */
+  GRAB:1.00, DRAG:0.0063, SCRUB:0.55, TUCK_X:0.5, BRAKE_X:3.4,
+  PER_GAP:4, BOULD:9,
+  CLOCK:14, CLOCK_MAX:22, BONUS:4.5, UNLOCK:10,
+  FAST_MIN:27, FAST_X:1.6, SLOW_MAX:13, SLOW_X:1.8, NARROW_BASE:90,
+  FINISH_PAD:150 };                          /* 过完最后一道门再滑这么多米就收这一趟 */
 /* 赛道的时限/口数口径抽成一个函数：竖管与闸门链共用同一条 HUD、同一条名次、同一段文案。 */
-function course(){ return st.tubeShape==='shaft'? SHAFT : (flowLike()? FLOW : (st.tubeShape==='dive'? DIVE : TUBE)); }
+function course(){ return st.tubeShape==='shaft'? SHAFT : (st.tubeShape==='ski'? SKI : (flowLike()? FLOW : (st.tubeShape==='dive'? DIVE : TUBE))); }
 /* 奖励/速度带/墙/错过判定这些口径，俯冲线与闸门链共用（同一套宽口冲/窄口对正）；
-   竖管保持上一轮口径不动，历史读数仍然可比。 */
+   竖管保持上一轮口径不动，历史读数仍然可比。
+   滑雪关不进这个函数：它没有管壁圆盘要画，判错过要按"沿雪道往前越过"算而不是按盘面法线。 */
 function flowLike(){ return st.tubeShape==='flow' || st.tubeShape==='dive' || st.tubeShape==='shaft'; }
+function skiLike(){ return st.tubeShape==='ski'; }
 function buildFlow(){
   const dir=-0.55+prand(1201)*1.1;                 /* 走廊主轴：固定种子，同一台设备同一条线 */
   const fx=Math.sin(dir), fz=Math.cos(dir), lx=Math.cos(dir), lz=-Math.sin(dir);
@@ -1186,6 +1256,46 @@ function buildShaft(){
   }
   st.rocks=st.rocks.concat(towers);
   st.routeEnd=null; st.routeNodes=null;
+}
+/* 雪坡赛道：十道旗门顺着中线往下摆，门与门之间撒石头（参考片里穿石缝那一下）。
+   门是竖着的平面、法线 = 这一段的中线切线，所以"穿过"按位移线段跨 plane 判，
+   与滑翔的横向闸门链同一套代码，只是 azim 每道门都不一样（中线在左右摆）。 */
+function buildSki(){
+  st.tubeCenter=null;
+  const z0=SKI.Z0;
+  st.rings=[];
+  for(let i=0;i<SKI.GATES;i++){
+    const z=z0+i*SKI.SPACING;
+    const narrow=(SKI.NARROW[i]!==undefined)?1:0;
+    const r=narrow? SKI.NARROW[i] : SKI.RING;
+    const side=(i%2===0)? 1 : -1;
+    const x=skiCx(z) + (narrow? side*SKI.NARROW_OFF : 0);
+    const z2=z+40, x2=skiCx(z2);
+    st.rings.push({x:x, y:terrainH(x,z)+SKI.RIDER_H+0.5, z:z, r:r, idx:i, got:0, flat:0,
+      narrow:narrow, wide:(narrow?0:1), off:narrow? SKI.NARROW_OFF : 0,
+      azim:Math.atan2(x2-x, z2-z)});
+  }
+  /* 起点站在第一道门上方 70 米的中线上，开局航向对着第一道门 */
+  const sx=skiCx(z0-70), sz=z0-70;
+  st.start={x:sx, z:sz, y:terrainH(sx,sz)+SKI.RIDER_H,
+    yaw:Math.atan2(st.rings[0].x-sx, st.rings[0].z-sz)};
+  /* 石头：整条雪道重撒一遍（buildRocks 那 90~240 米高的岩柱在坡上是墙，不是障碍） */
+  const bo=[];
+  for(let i=0;i<SKI.GATES;i++){
+    const gz=z0+i*SKI.SPACING;
+    for(let k=0;k<SKI.PER_GAP;k++){
+      const z=gz+SKI.SPACING*(0.34+0.52*prand(i*31+k*7+1));
+      const x=skiCx(z)+(prand(i*31+k*7+3)*2-1)*(SKI.HALFW-22);
+      /* 别把下一道门正前方堵死：门前 42 米内不放石头，否则就是"看不见就能撞上的墙" */
+      const gn=st.rings[Math.min(i+1,SKI.GATES-1)];
+      if(Math.hypot(x-gn.x, z-gn.z)<42) continue;
+      bo.push({x:x, z:z, base:terrainH(x,z)-3, h:9+prand(i*31+k*7+5)*7,
+        rad:4.5+prand(i*31+k*7+9)*3.5, v:Math.floor(prand(i*31+k*7+11)*3)});
+    }
+  }
+  st.rocks=bo; st.gates=[];          /* 滑翔那套「穿缝 +90」在雪道上不出现，避免同一趟计两次分 */
+  st.routeEnd=null; st.routeNodes=null;
+  st.skiEnd=z0+(SKI.GATES-1)*SKI.SPACING+SKI.FINISH_PAD;
 }
 function buildTube(){
   const tx=(prand(901)*2-1)*WORLD*0.20, tz=(prand(903)*2-1)*WORLD*0.20;
@@ -1330,6 +1440,80 @@ function plungeStep(dt,t){
   st.sink=-st.vel[1];
   st.aoa=0; st.cl=0; st.ld=0;
 }
+/* 雪雾粒子：压板越狠、速度越快，扬起的雪越多（参考片里刻雪那一大团白）。
+   纯反馈，不进任何判定；寿命 0.55 秒、上限 90 个。抖动不用 Math.random()：
+   这台机器的世界几何全是固定种子（ADR 0011），粒子也按帧号算，读数才能逐字复现。 */
+let sprayN=0;
+function sjit(k){ const n=Math.sin((sprayN+k)*127.1+seed)*43758.5453; return (n-Math.floor(n))*2-1; }
+function skiSpray(dt, burst){
+  const v=st.skiV, sy=Math.sin(st.yaw), cz=Math.cos(st.yaw);
+  sprayN++;
+  /* 第一版雾团太大（半径 0.8 起、每秒再涨 3.2、生在身后 2.4 米、还每秒往身后推 1.4）：机位在板后 8 米多，
+     等于一团团白球越堆越厚地糊在镜头与板之间 —— 第一、二版截图里人和板都被埋在一圈白光里。
+     现在按"压板时板刃外侧掀起来的一小把雪"来写：生在板的中段偏前、只往两侧和上方甩，
+     几乎不往身后走（往后那一项从 1.4 降到 0.2），半径 0.24 起每秒只涨 0.9，寿命 0.4 秒、上限 26 个。
+     雾是"我真的在雪上刻过去"的证据，不能变成一堵墙。 */
+  const n = burst? 7 : Math.min(2, (Math.abs(rollCmd)>0.2? 2:1) * (v>16? 1:1));
+  for(let i=0;i<n && st.spray.length<26;i++){
+    const side=sjit(i*3), fwd=-0.3+sjit(i*3+1)*0.4;      /* fwd 负数 = 比板中心稍微靠前一点 */
+    st.spray.push({ x:st.pos[0]+sy*fwd+cz*side*1.2, y:st.pos[1]-1.0, z:st.pos[2]+cz*fwd-sy*side*1.2,
+      vx:cz*side*3.8 - sy*0.2, vy:1.8+sjit(i*3+2)*1.2, vz:-sy*side*3.8 - cz*0.2,
+      r:0.24+Math.abs(sjit(i*5))*0.18, life:0.40 });
+  }
+  for(let i=st.spray.length-1;i>=0;i--){
+    const s=st.spray[i]; s.life-=dt;
+    if(s.life<=0){ st.spray.splice(i,1); continue; }
+    s.x+=s.vx*dt; s.y+=s.vy*dt; s.z+=s.vz*dt; s.vy-=7.5*dt; s.r+=dt*0.9;
+  }
+}
+/* 滑雪积分（第二个项目 S1）：没有升力也没有阻力系数，只有"坡给你多少、板吃掉多少"。
+   加速度的坡向分量直接问 terrainH 要梯度（差分），所以横着切出去自然变慢、
+   冲到更陡的地方自然变快，不用额外写规则；道外起肩也一样自动生效。
+   垂直方向不做自由落体：板贴在雪面上，pos[1] 跟着地形走 ⇒ vel[1]=0 ⇒
+   后面那句 st.sink=-st.vel[1] 读到 0，镜头的俯冲构图（diveK）不会被误触发。 */
+function skiStep(dt,t){
+  const e=6;
+  const gx=(terrainH(st.pos[0]+e,st.pos[2])-terrainH(st.pos[0]-e,st.pos[2]))/(2*e);
+  const gz=(terrainH(st.pos[0],st.pos[2]+e)-terrainH(st.pos[0],st.pos[2]-e))/(2*e);
+  const sy=Math.sin(st.yaw), cz=Math.cos(st.yaw);
+  const gAlong = -(gx*sy + gz*cz);            /* 正数 = 这一拍在加速 */
+  /* 三种板况：W 蹲低前刃（阻力减半 · 冲）、S 后刃刹（阻力×3 · 才刹得进窄门）、
+     平时压板转向本身就磨速度 ⇒「直线冲」与「贴门走」是一对取舍。 */
+  let dx = SKI.DRAG * (1 + SKI.SCRUB*Math.abs(rollCmd));
+  if(pitchCmd>0.3) dx *= SKI.TUCK_X;
+  else if(pitchCmd<-0.3) dx *= SKI.BRAKE_X;
+  const acc = 9.8*gAlong*SKI.GRAB - dx*st.skiV*st.skiV;
+  st.skiV = Math.max(SKI.VMIN, Math.min(SKI.VMAX, st.skiV + acc*dt));
+  /* 转向：越快越转不动，下限 YRMIN 保证最慢时还掉得过头。符号与俯冲井同一处口径：
+     A 键 rollCmd=-1 是左转，所以这里要减（写成加就是"按左往右转"，那一版被真人试玩抓过）。 */
+  const YR = Math.max(SKI.YRMIN, SKI.YR0 - SKI.YRK*st.skiV);
+  st.yaw -= rollCmd*YR*dt;
+  st.pos[0]+=sy*st.skiV*dt; st.pos[2]+=cz*st.skiV*dt;
+  st.pos[1]=terrainH(st.pos[0],st.pos[2])+SKI.RIDER_H;
+  st.vel[0]=sy*st.skiV; st.vel[1]=0; st.vel[2]=cz*st.skiV;
+  st.skiDist += st.skiV*dt;
+  /* 撞石头：只掉速、不判死（与滑翔那条同一个口径 —— 死了就把成绩交给地形运气）。
+     雪面上的人贴地，所以这里不比高度，只比水平距离。 */
+  st.brush=Math.max(0,st.brush-dt);
+  for(const r of st.rocks){
+    const dxr=st.pos[0]-r.x, dzr=st.pos[2]-r.z, d=Math.hypot(dxr,dzr), need=r.rad+1.2;
+    if(d<need){
+      const k=(need-d+0.4)/(d||1);
+      if(d<0.4){ st.pos[0]+=need; } else { st.pos[0]+=dxr*k; st.pos[2]+=dzr*k; }
+      if(st.brush<=0){ st.brush=0.8; st.skiV*=0.55; skiSpray(dt,1);
+        if(st.tube && st.streak>0){ st.streak=0; toast('撞上石头 · 掉速 · 连击中断'); }
+        else toast('撞上石头 · 掉速'); }
+    }
+  }
+  st.pitch += (-12*G2R - st.pitch)*Math.min(1,dt/0.25);
+  st.rollS += (rollCmd*0.42 - st.rollS)*Math.min(1,dt/0.22);
+  st.roll = st.rollS;
+  st.att=0; st.stalled=false; st.aoa=0; st.cl=0; st.ld=0;
+  st.air = st.skiV; st.sink = 0;
+  skiSpray(dt,0);
+  /* 滑完最后一道门再往前一段就收这一趟：不做"飞出去撞山"这种收法。 */
+  if(!st.skiDone && st.pos[2] > st.skiEnd){ st.skiDone=1; endSession(true, 'finish'); }
+}
 function step(dt,t){
   const m=modelMatrix(st.pos[0],st.pos[1],st.pos[2],1,1,1,st.yaw,st.pitch,st.roll);
   const fwd=[m[8],m[9],m[10]], up=[m[4],m[5],m[6]];
@@ -1338,7 +1522,8 @@ function step(dt,t){
   const air=Math.hypot(vr[0],vr[1],vr[2])||0.001;
   const vh=[vr[0]/air, vr[1]/air, vr[2]/air];
   const p0x=st.pos[0], p0y=st.pos[1], p0z=st.pos[2];   /* 上一帧位置：穿口判定共用（俯冲档也要） */
-  if(st.plunge){ plungeStep(dt,t); }
+  if(skiLike()){ skiStep(dt,t); }
+  else if(st.plunge){ plungeStep(dt,t); }
   else {
   const aoa=Math.max(-1,Math.min(1,Math.asin(Math.max(-1,Math.min(1,-(vh[0]*up[0]+vh[1]*up[1]+vh[2]*up[2]))))));
   const cl=clCurve(aoa);
@@ -1487,7 +1672,9 @@ function step(dt,t){
      不记拉杆期间的最高高度：拉杆换高度会把 45m 冲到 130m，那样"指令行说兑现 54 分、结算给 156 分"，
      承诺与结果不一致；而且冲高白捡高分，等于奖励过早落地。 */
   const committing = flare>0 || (pitchCmd>0.8 && st.agl<60);
-  if(committing){ if(!st.commitArmed){ st.commitArmed=1; st.flareAgl=Math.max(st.flareAgl||0, st.agl); } }
+  /* 滑雪关没有"落地兑现"这回事：板一直贴在雪面上（agl 恒为 1.1），按住 W 是蹲低加速、
+     不是拉杆。不挡住的话开局第一帧就会把 1.1 米记成"已兑现高度"，结算凭空多一笔。 */
+  if(committing && !skiLike()){ if(!st.commitArmed){ st.commitArmed=1; st.flareAgl=Math.max(st.flareAgl||0, st.agl); } }
   else st.commitArmed=0;
   st.peak=Math.max(st.peak, st.agl);
   /* 开伞抬升：开伞那一刻记下高度，之后取最高点。这就是参考片里"俯冲攒的速度换成一次抬升"
@@ -1558,8 +1745,16 @@ function step(dt,t){
          竖管（spiral）保持上一轮的口径不动：窄口 ≤20.5 才 ×1.8、其余一律 1.5，
          这样 M0 的历史读数（work/course-check3.json）仍然可比。 */
       let nx = r.narrow? TUBE.NARROW_X : 1, slowHit = 0, fastHit = 0, base = 50;
-      const spd = st.plunge? st.air : air;
-      if(flowLike()){
+      const spd = skiLike()? st.skiV : (st.plunge? st.air : air);
+      if(skiLike()){
+        /* 滑雪关沿用同一个形状，只把"形态"换成"板况"：宽门要敢冲（≥27 m/s 才 ×1.6），
+           窄门要肯刹（≤13 m/s 才 ×1.8、基距 90 分）。奖励不挂在按键上，挂在穿过去那一刻的板速上。 */
+        base = r.narrow? course().NARROW_BASE : 50;
+        if(r.wide){ fastHit = spd>=course().FAST_MIN? 1:0; nx = fastHit? course().FAST_X : 1;
+          if(fastHit) st.fastHits++; }
+        else { slowHit = spd<=course().SLOW_MAX? 1:0; nx = slowHit? course().SLOW_X : 1;
+          st.narrowHits++; if(slowHit) st.slowHits++; }
+      } else if(flowLike()){
         base = r.narrow? course().NARROW_BASE : 50;
         if(r.wide){ fastHit = spd>=course().FAST_MIN? 1:0; nx = fastHit? course().FAST_X : 1;
           if(fastHit) st.fastHits++; }
@@ -1575,17 +1770,20 @@ function step(dt,t){
         /* 闸门链的续时与计分同一条逻辑：只有"敢冲"才多续命。竖管（spiral）一律 BONUS，不动。 */
         const give = course().BONUS + ((flowLike() && fastHit)? (course().FAST_TIME||0) : 0);
         st.clock=Math.min(course().CLOCK_MAX, st.clock+give); st.clockWarn=0;
-        const tag = slowHit? ' · 慢速对正 ×'+(flowLike()? course().NARROW_X : MODE.SLOW_X).toFixed(1)
+        const tag = slowHit? ' · 刹车对正 ×'+(skiLike()? course().SLOW_X : (flowLike()? course().NARROW_X : MODE.SLOW_X)).toFixed(1)
           : fastHit? ' · 冲刺 ×'+course().FAST_X.toFixed(1)+(flowLike()? ' · 多续 '+course().FAST_TIME+'s' : '')
-          : (flowLike()
-              ? (r.wide? ' · 太慢 · 收翼冲过去才有 ×'+course().FAST_X.toFixed(1)
-                       : ' · 太快 · 开伞对正才有 ×'+course().NARROW_X.toFixed(1))
-              : (r.narrow&&st.modeFeature? ' · 太快 · 开伞慢一点才有加分' : ''));
-        toast('口 '+(r.idx+1)+(r.narrow?' · 窄口':'')+' 穿过 +'+pts+' · 连击 '+st.streak+
+          : (skiLike()
+              ? (r.wide? ' · 太慢 · 蹲低（W）冲过去才有 ×'+course().FAST_X.toFixed(1)
+                       : ' · 太快 · 刹车（S）慢一点才穿得进')
+              : (flowLike()
+                  ? (r.wide? ' · 太慢 · 收翼冲过去才有 ×'+course().FAST_X.toFixed(1)
+                           : ' · 太快 · 开伞对正才有 ×'+course().NARROW_X.toFixed(1))
+                  : (r.narrow&&st.modeFeature? ' · 太快 · 开伞慢一点才有加分' : '')));
+        toast((skiLike()? '门 ' : '口 ')+(r.idx+1)+(r.narrow?(skiLike()? ' · 窄门':' · 窄口'):'')+' 穿过 +'+pts+' · 连击 '+st.streak+
           ' · ×'+mult.toFixed(2)+' · 续 '+give+'s'+tag);
         audioPing(430+Math.min(st.streak,10)*72); st.flash=1;
         if(st.streak>=course().UNLOCK && !st.unlock){ st.unlock=1;
-          toast('连击 '+st.streak+' · 飞翼套装解锁（翼面换色）'); audioPing(); }
+          toast(skiLike()? '连击 '+st.streak+' · 雪板套装解锁（板面换色）' : '连击 '+st.streak+' · 飞翼套装解锁（翼面换色）'); audioPing(); }
       } else toast('环 '+(r.idx+1)+' 穿过 +'+pts);
       if(st.tubeShape==='shaft' && r.idx===course().GATES-1 && st.plunge){
         st.plunge=0; st.morph=1; st.liftBase=st.pos[1]; st.liftMax=0; st.morphFlash=1;
@@ -1607,14 +1805,14 @@ function step(dt,t){
   /* 闸门链的错过判定：没有管心可用，改成"沿盘面法线已经越过这道口 r+30m 还没穿中"。
      必须先当过目标（tgtFor）才允许判错过，否则出生点相对后面几口的平面可能已经站在穿过那一侧，
      开局就会误报错过（work/tube-diag2.mjs 是同一类 bug 的竖管版本）。 */
-  if(flowLike()){
+  if(flowLike() || skiLike()){
     for(const r of st.rings){
       if(r.got || r.skip || r.tgtFor===undefined) continue;
       if(r.flat){ if(st.pos[1] < r.y-(r.r+26)){ r.skip=1; st.streak=0;
         toast('错过口 '+(r.idx+1)+' · 连击中断 · 时间不会续上'); } continue; }
       const nx=Math.sin(r.azim), nz=Math.cos(r.azim);
       if((st.pos[0]-r.x)*nx+(st.pos[2]-r.z)*nz > r.r+30){ r.skip=1; st.streak=0;
-        toast('错过口 '+(r.idx+1)+' · 连击中断 · 时间不会续上'); }
+        toast('错过'+(skiLike()? '门 ' : '口 ')+(r.idx+1)+' · 连击中断 · 时间不会续上'); }
     }
   }
   /* 错过判定（只属于赛道档）：不能用"过了盘面"——环口是 26m 的洞，而判穿用的竖直平面是无限的，
@@ -1636,13 +1834,16 @@ function step(dt,t){
     /* 告急提示按关卡给：井里"加速"是收翼（F 键）不是推杆，推杆在井里改不了下落速度。
        照旧提示"推杆加速"等于叫玩家做一个没有用的动作。 */
     if(st.clock<9 && !st.clockWarn){ st.clockWarn=1; audioPing(240);
-      toast(st.tubeShape==='shaft'? '时间告急 · 按 F 收翼俯冲抢下一个口' : '时间告急 · 推杆加速抢下一个口'); }
+      toast(skiLike()? '时间告急 · 蹲低（W）抢下一道门'
+        : st.tubeShape==='shaft'? '时间告急 · 按 F 收翼俯冲抢下一个口' : '时间告急 · 推杆加速抢下一个口'); }
     /* 红区心跳：0.62s 一下、越缺时间音越高。告急不该只是一行红字。 */
     if(st.clock<10){ st.beat-=dt; if(st.beat<=0){ st.beat=0.62; audioPing(206+Math.round((10-st.clock)*9)); } }
     if(st.clock<=0){ st.timeout=1; endSession(false,'timeout'); return; } }
   /* 接地判定 */
   st.landReady = landState(air);
-  if(st.agl<=1.4 && st.alive) endSession(st.landReady.ok===1);
+  /* 滑雪关不判接地：板从头到尾贴在雪面上（agl 恒为 1.1），照这条口径第一帧就"落地"。
+     这一趟的收法只有一个 —— 滑完最后一道门（skiStep 里判 skiEnd）。 */
+  if(st.agl<=1.4 && st.alive && !skiLike()) endSession(st.landReady.ok===1);
 
 }
 /* ============================================================
@@ -1990,6 +2191,10 @@ function newSession(){
   /* 俯冲井出生态：没有起飞段，一开局就在俯冲姿态（ADR 0015）。 */
   if(st.tubeShape==='shaft'){ st.plunge=1; st.plungeT=0; st.pos=[s0.x,s0.y,s0.z]; st.yaw=s0.yaw;
     st.vel=[0,-SHAFT.TUCK_V*0.65,0]; }
+  /* 滑雪关出生态：不做散布 —— 撒在 ±18 米里可能正好撒进石头或撒出道外，
+     开局第一下就该是"站在坡顶、板头对着第一道门"。给一个起步板速，别从 0 开始磨。 */
+  if(skiLike()){ st.pos=[s0.x, s0.y, s0.z]; st.yaw=s0.yaw;
+    st.skiV=16; st.skiDrop0=s0.y; st.vel=[Math.sin(s0.yaw)*16, 0, Math.cos(s0.yaw)*16]; }
   st.pitch=0; st.roll=0; st.att=0; st.rollS=0; st.pitchVel=0; st.score=0; st.ringHits=0; gyro.used=false;
   st.thermalTime=0; st.thermalSeen=false; st.firstThermal=null; st.thermalEntries=0; st.wasInside=false;
   st.peak=0; st.sink=0; st.alive=true; st.brush=0; st.grazes=0; flare=0; st.flareAgl=0; st.commitArmed=0; aglBand=1e9;
@@ -2002,6 +2207,7 @@ function newSession(){
   setTimeout(()=>{ if(!st.alive) return; let msg;
     if(!st.tube) msg='跟着青线和青色环飞 · 穿环得分 · 落地前'+(COARSE?'点「落地」':'按 E')+'兑现高度';
     else if(st.tubeShape==='shaft') msg='俯冲井 · 往下穿 '+SHAFT.GATES+' 口 · ◀▶/A D 把方向压到口上 · 收翼俯冲冲得远 · 开伞刹住对正';
+    else if(skiLike()) msg='雪坡 · 单板下滑穿 '+SKI.GATES+' 道旗门 · ◀▶/A D 左右压板 · 蹲低 W 加速 · 刹车 S 减速 · 宽门要冲 · 窄门要刹';
     else if(st.tubeShape==='dive') msg='俯冲线 · 沿 '+Math.round(DIVE.GRAD/G2R)+'° 下降直线穿 '+DIVE.GATES+' 口 · 错位口要开伞纠偏 · 开局 '+DIVE.CLOCK+'s · '+(st.modeFeature? '收翼俯冲攒速 · 开伞纠偏对正窄口 · 按 F 换形态':'推杆俯冲 · 拉杆对正');
     else if(flowLike()) msg='闸门链 · 横穿 '+FLOW.GATES+' 道闸门 · 开局 '+FLOW.CLOCK+'s · 穿一道续 '+FLOW.BONUS+'s · '+(st.modeFeature? '宽口收翼冲 ×'+FLOW.FAST_X+' · 窄口开伞对正 ×'+FLOW.NARROW_X+' · 按 F 换形态':'宽口推杆冲 · 窄口拉杆对正');
     else msg='竖管赛道 · 沿螺旋往下穿 '+course().GATES+' 口 · 开局 '+course().CLOCK+'s · 穿一口续 '+course().BONUS+'s · 连击有倍率 · '+(st.modeFeature? '收翼抢时间 · F 开伞对正窄口':'窄口拉杆减速');
@@ -2054,7 +2260,7 @@ function endSession(gentle, reason){
   current.dur=+dur.toFixed(1);
   /* 兑现按进入着陆模式那一刻的高度算：接地瞬间 AGL≈1.4，按旧口径"安全着陆"只多 1 分，
      等于落地不兑换任何东西——玩家看不出为什么要落地，也就不知道该做什么。 */
-  const cash = gentle? cashOf(st.flareAgl||0) : 0;
+  const cash = (gentle && !skiLike())? cashOf(st.flareAgl||0) : 0;
   current.score=st.score + cash; current.cash=cash;
   current.flareAgl=Math.round(st.flareAgl||0);   /* 按 E 的高度分布：落地行为的唯一可读痕迹 */
   current.rings=st.ringHits; current.grazes=st.grazes||0; current.peak=Math.round(st.peak);
@@ -2069,6 +2275,10 @@ function endSession(gentle, reason){
   current.gatesTotal=st.tube? course().GATES : st.rings.length;
   current.liftMax=st.modeFeature? +(st.liftMax||0).toFixed(1) : null;
   current.fastHits=flowLike()? st.fastHits : null;
+  /* 滑雪关的两个专属读数：这一趟滑了多远、掉了多高。没有这两个数，
+     "飞得远不快"和"滑得远不快"在数据里长得一模一样。 */
+  current.skiDist=skiLike()? Math.round(st.skiDist||0) : null;
+  current.skiDrop=skiLike()? Math.round((st.skiDrop0!=null? st.skiDrop0 : 0) - st.pos[1]) : null;
   /* 形态的行为侧读数：开过几次伞、有多少秒是收翼着的、窄口里慢速穿了几次。
      没有这三个数，下一轮就只能拿"重开率"猜形态有没有被用起来。 */
   current.opens=st.modeFeature? st.opens : 0;
@@ -2084,14 +2294,17 @@ function endSession(gentle, reason){
      软着陆窗口里，所以"没按过 E"也能判安全着陆 —— 但兑现是按按过 E 那一刻的高度算的，
      那种情况现金是 0。旧写法会让同一张卡片自相矛盾："高度已兑现" + "落地兑现 +0"。 */
   const cashed = gentle && current.cash>0;
-  document.getElementById('mTitle').textContent = gentle? (cashed? '安全着陆 · 高度已兑现':'安全着陆 · 高度没兑现')
+  document.getElementById('mTitle').textContent =
+    skiLike()? (reason==='finish'? '滑完全程 · 这一趟收板' : (reason==='timeout'? '时间到 · 赛道得分已记' : '这一趟中断'))
+    : gentle? (cashed? '安全着陆 · 高度已兑现':'安全着陆 · 高度没兑现')
     : (reason==='timeout'? '时间到 · 赛道得分已记' : '坠地');
   document.getElementById('mNum').innerHTML =
     `时长 <b>${current.dur}s</b> · 积分 <b>${current.score}</b><br>`+
-    `穿环 <b>${current.rings}</b> · 最高高度 <b>${current.peak}m</b>`+
+    (skiLike()? `穿门 <b>${current.rings}</b> · 滑了 <b>${current.skiDist}m</b> · 掉了 <b>${current.skiDrop}m</b>`
+      : `穿环 <b>${current.rings}</b> · 最高高度 <b>${current.peak}m</b>`)+
     (current.thermalFrac>0?` · 气流占比 <b>${Math.round(current.thermalFrac*100)}%</b>`:'')+
-    (gentle? ` · 落地兑现 <b>+${current.cash}</b>`+(cashed?'':'（没按 E · 剩下的白给）') : '')+
-    (st.tube? `<br>赛道名次 <b>${current.rank}</b> · 穿口 <b>${current.rings}/${course().GATES}</b>`+
+    (gentle && !skiLike()? ` · 落地兑现 <b>+${current.cash}</b>`+(cashed?'':'（没按 E · 剩下的白给）') : '')+
+    (st.tube? `<br>赛道名次 <b>${current.rank}</b> · 穿${skiLike()? '门':'口'} <b>${current.rings}/${course().GATES}</b>`+
       ` · 连击上限 <b>${current.streakMax}</b> · 剩余时间 <b>${current.clockLeft}s</b>`+
       (current.best? ` · 历史最佳 <b>${current.best.score}</b>（${current.best.rank}）` : ' · 还没有历史成绩') : '');
   document.getElementById('modal').style.display='flex';
@@ -2277,7 +2490,28 @@ function frame(now){
      只加镜头与屏幕证据，不进物理、不进判定——CSV 38 列不动。 */
   const diveK=Math.max(0,Math.min(1,(st.sink-5)/8));   /* 实测评定：持续俯冲 sink 峰值约 12.8，此式在深俯冲打满 */
   let look, viewUp, fov, near=0.6;
-  if(fp){
+  if(skiLike()){
+    /* 滑雪镜头（参考片那一种）：板尾朝着镜头、雪坡铺满画面、上沿留一条天和远山。
+       共用的是这段相机代码与那层低通，不是俯冲井那个近乎垂直的俯角 ——
+       这里机位在板正后方约 10 米、高出雪面约 4.5 米，视点几乎水平（约 -4°），
+       往前看 22 米。速度越快机位越往后拉、FOV 越宽，"快"在构图上有兑现处。
+       排在 fp/tp 之前：滑雪关不分第一/第三人称，?cam= 也不该把它弄坏。 */
+    if(!camInit){ camYaw=st.yaw; camInit=1; }
+    let dyw=st.yaw-camYaw; while(dyw>Math.PI)dyw-=2*Math.PI; while(dyw<-Math.PI)dyw+=2*Math.PI;
+    camYaw+=dyw*Math.min(1,dt*4.5);
+    const mc=modelMatrix(0,0,0,1,1,1,camYaw,0,0);
+    const cf=[mc[8],mc[9],mc[10]];
+    /* 机位比第一版拉近收紧（10.5/3.4 → 8.6/2.8）：原来板与人只占画面二十几像素，
+       参考片里板尾是压在画面下沿的，"我站在板上"要靠这个比例读出来。 */
+    const back=8.6+Math.min(4.0, st.skiV*0.13), upk=2.8+Math.min(1.2, st.skiV*0.04);
+    const want=[st.pos[0]-cf[0]*back, st.pos[1]+upk, st.pos[2]-cf[2]*back];
+    const k=Math.min(1,dt*8.0);
+    cam[0]+=(want[0]-cam[0])*k; cam[1]+=(want[1]-cam[1])*k; cam[2]+=(want[2]-cam[2])*k;
+    const ground=terrainH(cam[0],cam[2])+2.4; if(cam[1]<ground) cam[1]=ground;
+    pushOutRocks(cam);
+    look=[st.pos[0]+cf[0]*22, st.pos[1]+1.0, st.pos[2]+cf[2]*22];
+    viewUp=[0,1,0]; fov=(62+Math.min(16, st.skiV*0.5))*G2R; near=0.5;
+  } else if(fp){
     /* 第一人称：姿态走一阶低通（约 90ms）滤掉高频抖动但仍跟手；
        滚转保留进画面（地平线倾斜）是"压坡"感的来源，抹掉滚转会明显变平。 */
     const kf=Math.min(1,dt*11);
@@ -2361,8 +2595,11 @@ function frame(now){
       let wx=(cl.ox-cam[0])%WRX; if(wx<-WRX/2)wx+=WRX; else if(wx>WRX/2)wx-=WRX;
       let wz=(cl.oz-cam[2])%WRX; if(wz<-WRX/2)wz+=WRX; else if(wz>WRX/2)wz-=WRX;
       let ry=(cl.oy-cam[1])%WRY; if(ry<-WRY/2)ry+=WRY; else if(ry>WRY/2)ry-=WRY;
+      /* 滑雪关把云整体抬到画面上沿那条天里：回绕后的相对高度可能落在 0 附近，也就是正好与眼睛齐平，
+         在雪坡上就成了"地平线上糊着一团灰云"（第一版截图就是这个）。滑翔关不动 —— 云从身边掠过是速度感。 */
+      if(SLOPE) ry=Math.max(ry, 70);
       const cx=cam[0]+wx, cz=cam[2]+wz;
-      let cy=cam[1]+ry; const floorY=terrainH(cx,cz)+30; if(cy<floorY) cy=floorY;
+      let cy=cam[1]+ry; const floorY=terrainH(cx,cz)+(SLOPE? 110 : 30); if(cy<floorY) cy=floorY;
       for(const pf of cl.puffs){
         const px2=cx+pf.dx, py2=cy+pf.dy, pz2=cz+pf.dz;
         const dcam=Math.hypot(px2-cam[0],py2-cam[1],pz2-cam[2]);
@@ -2455,20 +2692,41 @@ function frame(now){
     }
     gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(uP.alpha,1);
   }
-  /* 穿环 */
+  /* 穿环 / 穿门 */
   for(const r of st.rings){
     /* 环一律立成竖直的"门"，门朝向进近方向（环口法线 = 航线方向）。
        历史上两种错：躺平放（tilt=π/2，飞行中看成一条压扁的线），以及一直转向对准玩家
        （读成正对镜头的扁圆盘，没有"从哪边进去"的信息）。判定与渲染共用同一套几何。 */
     const ry=r.azim!==undefined? r.azim : Math.atan2(st.pos[0]-r.x, st.pos[2]-r.z);
+    /* 颜色就是顺序：亮青=现在这个，淡青=下一个之后的，橙=还没轮到，灰绿=已穿过。
+       屏幕上永远只有一个亮青环，玩家不必猜该穿哪个。 */
+    const rc = r.got? [0.45,0.55,0.52]
+      : (r.near? [0.72,0.98,0.90] : (r===targetRing? [0.62,0.90,0.86]
+        : (targetRing && r.idx===targetRing.idx+1? [0.42,0.68,0.66] : [0.88,0.46,0.18])));
+    gl.uniform3fv(uP.color, rc);
+    if(skiLike()){
+      /* 旗门不画圆环：画两根旗杆 + 一道横旗（山道旗门的样子）。判定还是那个竖直平面，
+         只是外观从"环"换成"门"。杆插在雪面上、顶端之间挂一道旗，颜色沿用上面那套顺序色。 */
+      const px=Math.cos(ry), pz=-Math.sin(ry);            /* 盘面内的横向 = 垂直于进近方向 */
+      /* 杆高原来跟门宽绑在一起（r.r+6），宽门半径 16 就是 22 米高的杆 —— 比七层楼还高，
+         屏幕上读成一根球门柱而不是旗门。杆子只管外观，判定用的是门的平面与半径，改这里不影响穿门。
+         现在压到 9~11 米：宽门略高、窄门略矮，一眼还能看出"窄门要刹"。 */
+      const gy=terrainH(r.x,r.z), ph=(r.narrow? 8.5 : 11.0);
+      for(const s of [1,-1]){
+        const x=r.x+px*s*r.r, z=r.z+pz*s*r.r;
+        gl.uniformMatrix4fv(uP.model,false,new Float32Array(modelMatrix(x,gy,z,0.45,ph,0.45,ry,0,0)));
+        gl.bindVertexArray(tubeMesh.vao); gl.drawElements(gl.TRIANGLES,tubeMesh.count,gl.UNSIGNED_SHORT,0);
+      }
+      const x1=r.x-px*r.r, z1=r.z-pz*r.r, x2=r.x+px*r.r, z2=r.z+pz*r.r;
+      const dx=x2-x1, dz=z2-z1, L=Math.hypot(dx,dz);
+      gl.uniformMatrix4fv(uP.model,false,new Float32Array(modelMatrix(
+        x1, gy+ph-1.2, z1, 0.7, L, 0.7, Math.atan2(dx,dz), -Math.PI/2, 0)));
+      gl.bindVertexArray(tubeMesh.vao); gl.drawElements(gl.TRIANGLES,tubeMesh.count,gl.UNSIGNED_SHORT,0);
+      continue;
+    }
     const mm=r.flat? modelMatrix(r.x,r.y,r.z,r.r,r.r,r.r,0,Math.PI/2,0)
                   : modelMatrix(r.x,r.y,r.z,r.r,r.r,r.r,ry,0,0);
     gl.uniformMatrix4fv(uP.model,false,new Float32Array(mm));
-    /* 颜色就是顺序：亮青=现在这个，淡青=下一个之后的，橙=还没轮到，灰绿=已穿过。
-       屏幕上永远只有一个亮青环，玩家不必猜该穿哪个。 */
-    gl.uniform3fv(uP.color, r.got? [0.45,0.55,0.52]
-      : (r.near? [0.72,0.98,0.90] : (r===targetRing? [0.62,0.90,0.86]
-        : (targetRing && r.idx===targetRing.idx+1? [0.42,0.68,0.66] : [0.88,0.46,0.18]))));
     gl.bindVertexArray(ringMesh.vao); gl.drawElements(gl.TRIANGLES,ringMesh.count,gl.UNSIGNED_SHORT,0);
   }
   /* 航线连线：把"下一个、再下一个环"串成线，让航线读得出顺序（只有一个环在亮，
@@ -2496,8 +2754,21 @@ function frame(now){
     }
     gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(uP.alpha,1);
   }
+  /* 滑雪关：镜头里要看见"板尾朝着我"。不新增网格 —— 板用那根单位圆柱横着摆
+     （沿航向长 1.9m、宽 0.42m、厚 0.16m），人把 pilotMesh 压扁蹲低挂在板上方。 */
+  if(skiLike()){
+    gl.uniform1f(uP.alpha,1);
+    gl.uniform3fv(uP.color, st.unlock? [0.18,0.58,0.66] : [0.22,0.60,0.34]);   /* 板面：参考片那块绿板 */
+    gl.uniformMatrix4fv(uP.model,false,new Float32Array(modelMatrix(
+      st.pos[0]-Math.sin(st.yaw)*1.05, st.pos[1]-1.0, st.pos[2]-Math.cos(st.yaw)*1.05,
+      0.50, 2.1, 0.18, st.yaw, -Math.PI/2, 0)));
+    gl.bindVertexArray(tubeMesh.vao); gl.drawElements(gl.TRIANGLES,tubeMesh.count,gl.UNSIGNED_SHORT,0);
+    gl.uniform3fv(uP.color, [0.15,0.17,0.23]);
+    gl.uniformMatrix4fv(uP.model,false,new Float32Array(
+      modelMatrix(st.pos[0], st.pos[1]-0.15, st.pos[2], 1.00,0.92,1.00, st.yaw, st.pitch+0.42, st.roll*0.45)));
+    gl.bindVertexArray(pilotMesh.vao); gl.drawElements(gl.TRIANGLES,pilotMesh.count,gl.UNSIGNED_SHORT,0);
+  } else if(st.cam!=='fp'){
   /* 滑翔翼（纯天空档不画：视野里只有天与地，视流最干净） */
-  if(st.cam!=='fp'){
     const ws = fp ? 0.9 : 1.25, wo = fp ? 0.34 : 0;
     /* 形态必须在屏幕上读得出来：玩家看不见自己换了形态，就不会去按那个键（真人试玩第一句反馈）。
        收翼 = 展向 1.1m 的一根针；开伞 = 展向 6.8m 的宽伞衣 + 头顶一面浅弧伞翼 + 两根伞绳。
@@ -2593,6 +2864,24 @@ function frame(now){
     }
     gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(uP.alpha,1);
   }
+  /* 雪雾（滑雪关）：压板转向、撞石头各甩一小把，这是"我真的在雪上刻过去"的屏幕上唯一证据。
+     用那圈低多边形球（puffMesh，云在用）当雾团，越活越大、越活越淡；不写深度，免得雾团互相切出硬边。
+     透明度按 0.40 秒的寿命算（跟 skiSpray 里的 life 同一个数），否则最后一帧会突然消失。 */
+  if(skiLike() && st.spray.length){
+    gl.useProgram(progProp);
+    gl.uniformMatrix4fv(uP.proj,false,proj); gl.uniformMatrix4fv(uP.view,false,view);
+    gl.uniform3fv(uP.light,LIGHT); gl.uniform3fv(uP.fog,FOG); gl.uniform1f(uP.fogK,FOGK);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    gl.uniform3fv(uP.color,[0.95,0.97,1.00]);
+    for(const s of st.spray){
+      const k=Math.max(0,Math.min(1,s.life/0.40));
+      gl.uniform1f(uP.alpha, 0.40*k*k);
+      gl.uniformMatrix4fv(uP.model,false,new Float32Array(modelMatrix(
+        s.x,s.y,s.z, s.r,s.r*0.8,s.r, 0,0,0)));
+      gl.bindVertexArray(puffMesh.vao); gl.drawElements(gl.TRIANGLES,puffMesh.count,gl.UNSIGNED_SHORT,0);
+    }
+    gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(uP.alpha,1);
+  }
   /* 气流柱（加法混合） */
   gl.useProgram(progTherm);
   gl.uniformMatrix4fv(uTh.proj,false,proj); gl.uniformMatrix4fv(uTh.view,false,view);
@@ -2653,18 +2942,36 @@ function frame(now){
   hudT+=dt;
   if(hudT>0.1){ const hh=hudT; hudT=0;
     sinkSm += (st.sink-sinkSm)*Math.min(1,hh*6);
-    document.getElementById('hAlt').textContent=Math.max(0,Math.round(st.agl));
-    document.getElementById('hSpd').textContent=st.air.toFixed(1);
-    /* 爬升时这一行翻成"上升率 +x.x"并转绿：两组同一条规则（对照组没有气流，也就不会亮） */
-    const climbing=sinkSm<-0.15;
-    document.getElementById('hSink').textContent=climbing? '+'+(-sinkSm).toFixed(1) : sinkSm.toFixed(1);
-    document.getElementById('hSink').style.color=climbing? '#8fe3b0':'';
-    document.getElementById('hSinkLabel').textContent=climbing? '上升率':'下降率';
-    document.getElementById('hLD').textContent=st.ld.toFixed(1);
+    /* 滑雪关这一栏三行换读数：高度→已经滑了多少米、空速→板速、下降率→这一趟掉了多高。
+       同一个位置、同一套排版，只是数字换成雪上真正在意的三个。 */
+    if(skiLike()){
+      document.getElementById('hAltLabel').textContent='已滑距离';
+      document.getElementById('hAlt').textContent=Math.round(st.skiDist||0);
+      document.getElementById('hSpdLabel').textContent='板速';
+      document.getElementById('hSpd').textContent=st.skiV.toFixed(1);
+      document.getElementById('hSinkLabel').textContent='已掉落差';
+      const dr=Math.max(0,(st.skiDrop0!=null? st.skiDrop0 : st.pos[1]) - st.pos[1]);
+      document.getElementById('hSink').textContent=dr.toFixed(0)+' m';
+      document.getElementById('hSink').style.color='';
+      document.getElementById('ldRow').style.display='none';
+      document.getElementById('barfill').style.width=(Math.min(1, (st.skiV||0)/SKI.VMAX)*100).toFixed(1)+'%';
+    } else {
+      document.getElementById('hAltLabel').textContent='高度 AGL';
+      document.getElementById('hAlt').textContent=Math.max(0,Math.round(st.agl));
+      document.getElementById('hSpdLabel').textContent='空速';
+      document.getElementById('hSpd').textContent=st.air.toFixed(1);
+      /* 爬升时这一行翻成"上升率 +x.x"并转绿：两组同一条规则（对照组没有气流，也就不会亮） */
+      const climbing=sinkSm<-0.15;
+      document.getElementById('hSinkLabel').textContent=climbing? '上升率':'下降率';
+      document.getElementById('hSink').textContent=climbing? '+'+(-sinkSm).toFixed(1) : sinkSm.toFixed(1);
+      document.getElementById('hSink').style.color=climbing? '#8fe3b0':'';
+      document.getElementById('ldRow').style.display='flex';
+      document.getElementById('hLD').textContent=st.ld.toFixed(1);
+      document.getElementById('barfill').style.width=Math.min(100, st.agl/4).toFixed(1)+'%';
+    }
     document.getElementById('hScore').textContent=st.score;
     document.getElementById('hTime').textContent=Math.round((performance.now()-st.t0)/1000);
     document.getElementById('stall').style.opacity=st.stalled?1:0;
-    document.getElementById('barfill').style.width=Math.min(100, st.agl/4).toFixed(1)+'%';
     let windNow=0; for(const th of st.thermals){
       const dth=Math.hypot(th.x-st.pos[0],th.z-st.pos[2]);
       if(dth<th.r && st.pos[1]>th.base && st.pos[1]<th.base+th.h){
@@ -2672,7 +2979,8 @@ function frame(now){
     document.getElementById('hView').textContent=CAM_NAME[st.cam];
     document.getElementById('thermTint').style.opacity=windNow>1.2?(fp?1:0.5):0;
     /* 第一人称看不到机翼与地面的间距，补一条地面逼近的线索：52m 起亮，12m 满亮 */
-    const gp=(st.cam!=='tp'&&st.alive)?Math.max(0,Math.min(1,(52-st.agl)/40)):0;
+    /* 滑雪关不亮"近地警告"：人本来就一直贴着雪面，那圈红边会变成永远亮着的噪声 */
+    const gp=(st.cam!=='tp'&&st.alive&&!skiLike())?Math.max(0,Math.min(1,(52-st.agl)/40)):0;
     document.getElementById('grnd').style.opacity=(gp*0.95).toFixed(2);
     document.getElementById('grndTxt').style.opacity=(gp>0.60&&st.sink>0.7)?1:0;
     /* HUD 文字按 ~10Hz 刷新；屏幕标记按每帧刷新——标记跟着镜头走，10Hz 会一跳一跳的 */
@@ -2724,7 +3032,7 @@ function frame(now){
     /* 落地 CTA：可兑现时让「落地」按钮呼吸橙。旧版指引只写"按 E"，
        触屏上底部按钮排又溢出屏幕 ⇒ 真人根本找不到落地入口（"无落地动作"的根因）。 */
     const landBtn=document.querySelector('#touch button[data-k="e"]');
-    if(landBtn){ landBtn.classList.toggle('cta', st.alive && flare<=0 &&
+    if(landBtn){ landBtn.classList.toggle('cta', st.alive && flare<=0 && !skiLike() &&
       (st.ringHits>=st.rings.length || st.agl<=CASH_KNEE+40)); }
     /* 速度带：把"哪一段速度才有加分"画出来。两个阈值分别属于两个形态，
        中间带（21.4 附近）两边都吃不到 —— 不写出来，F 就只是一个更慢的减速键。 */
@@ -2732,13 +3040,16 @@ function frame(now){
     if(bandRow && sb){ const show=!!(st.tube && st.alive);
       bandRow.style.display = show? 'flex':'none'; sb.style.display = show? 'block':'none';
       if(show){ const nd=document.getElementById('spdNeedle');
-        if(nd) nd.style.left=(Math.max(0,Math.min(1,(st.air-10)/20))*100).toFixed(1)+'%';
-        const inSlow=st.air<=MODE.SLOW_MAX;
-        const inFast=flowLike()? st.air>=FLOW.FAST_MIN : !inSlow;
+        /* 滑雪关的速度带按板速画：0~40 m/s 铺满，两个阈值分别是「窄门要刹到」和「宽门要冲到」 */
+        if(nd) nd.style.left=(Math.max(0,Math.min(1, skiLike()? st.skiV/SKI.VMAX : (st.air-10)/20))*100).toFixed(1)+'%';
+        const inSlow=skiLike()? st.skiV<=SKI.SLOW_MAX : st.air<=MODE.SLOW_MAX;
+        const inFast=skiLike()? st.skiV>=SKI.FAST_MIN : (flowLike()? st.air>=FLOW.FAST_MIN : !inSlow);
         const hb=document.getElementById('hBand');
-        hb.textContent = flowLike()
+        hb.textContent = skiLike()
+          ? (inSlow? '刹车带 · 窄门 ×'+SKI.SLOW_X : (inFast? '冲速带 · 宽门 ×'+SKI.FAST_X : '中间带 · 没有加成'))
+          : (flowLike()
           ? (inSlow? '慢速带 · 窄口 ×'+FLOW.NARROW_X : (inFast? '冲刺带 · 宽口 ×'+FLOW.FAST_X : '中间带 · 没有加成'))
-          : (inSlow? '慢速带 · 窄口 ×'+MODE.SLOW_X : '抢时间带 · 续时靠穿口');
+          : (inSlow? '慢速带 · 窄口 ×'+MODE.SLOW_X : '抢时间带 · 续时靠穿口'));
         hb.style.color = inSlow? '#9fd8e8' : (inFast? '#ffc98a' : '#c9d4c8'); } }
     /* 风线层：空速的屏幕证据，开伞时稀一档（第四个证据之外再加一层体感） */
     const wl=document.getElementById('windlines');
@@ -2752,8 +3063,10 @@ function frame(now){
        已经按了 E（着陆模式）就一直锁在 land 段：那是玩家的承诺，不该被地形取消。 */
     aglBand = Math.min(st.agl, aglBand + 20*dt);
     const bandAgl = Math.min(st.agl, aglBand);
-    const phase = !st.alive ? 'fly' : (flare>0 ? 'land'
-      : st.inThermal ? 'fly' : (bandAgl<50 ? 'land' : bandAgl<130 ? 'prep' : 'fly'));
+    /* 滑雪关没有"落地兑现"这一层：人一直贴在雪面上，agl 永远只有 1m 出头，
+       不锁死的话指令行会一直喊"按 E 兑现高度"，而按 E 在雪上什么也不会发生。 */
+    const phase = !st.alive ? 'fly' : (skiLike()? 'fly' : (flare>0 ? 'land'
+      : st.inThermal ? 'fly' : (bandAgl<50 ? 'land' : bandAgl<130 ? 'prep' : 'fly')));
 
     const cashNow=cashOf(st.agl);
     /* 进近还剩几秒：按 E 之后玩家面对的是十几秒的"保持别动"，没有读数就会怀疑系统卡住。
@@ -2789,7 +3102,7 @@ function frame(now){
       const alt  = dAlt>14? (tooFar? '要爬 '+Math.round(dAlt)+'m · 得靠气流' : '拉杆爬 '+Math.round(dAlt)+'m')
                  : -dAlt>14? '推杆放低 '+Math.round(-dAlt)+'m' : '高度已对';
       mkAlign = (Math.abs(rel)<0.16 && Math.abs(dAlt)<16)? 1 : 0;
-      const rn=(st.tube? '口 ' : '环 ')+(tg.idx+1);
+      const rn=(skiLike()? '门 ' : (st.tube? '口 ' : '环 '))+(tg.idx+1);
       /* 对准条：把指令翻译成手指动作。航向条偏左=目标在屏幕左边=压 A；偏右=压 D；
          高度条在上=环在你上面=拉杆 W，在下=推杆 S。对准的那根变绿。
          两档共用同一条规则（ADR 0001），所以它不是组间差异的来源。 */
@@ -2839,7 +3152,8 @@ function frame(now){
 function startPlay(){ gated=false; document.getElementById('intro').style.display='none';
   newSession(); const touch=matchMedia('(pointer:coarse)').matches;
   { let msg;
-    if(!st.tube) msg=(touch?'底部按钮 · 拖拽屏幕':'穿青色环得分 · W 拉杆 · A/D 转向 · E 着陆模式');
+    if(skiLike()) msg=(touch?'◀▶ 左右压板对准旗门 · W 蹲低加速冲宽门 · S 后刃刹车塞窄门':'◀▶/A D 左右压板对准旗门 · W 蹲低加速冲宽门 · S 后刃刹车塞窄门');
+    else if(!st.tube) msg=(touch?'底部按钮 · 拖拽屏幕':'穿青色环得分 · W 拉杆 · A/D 转向 · E 着陆模式');
     else if(st.tubeShape==='shaft') msg=(touch?'◀▶ 压方向对准洞口 · 宽口收翼冲过去 · 错位/窄口开伞刹住对正':'A/D 压方向对准洞口 · 宽口收翼冲过去 · 错位/窄口开伞刹住对正');
     else if(st.tubeShape==='dive') msg=(st.modeFeature
       ? (touch?'收翼俯冲攒速 · 错位口按「开伞」纠偏':'收翼俯冲攒速 · 错位口开伞纠偏 ×'+FLOW.NARROW_X+' · 按 F 换形态')
@@ -2854,10 +3168,49 @@ function startPlay(){ gated=false; document.getElementById('intro').style.displa
 }
 const btnStart=document.getElementById('btnStart');
 if(btnStart) btnStart.onclick=startPlay;
-function introCopy(){ const tube=!!st.tube, flow=flowLike(), dive=st.tubeShape==='dive', shaft=st.tubeShape==='shaft';
+function introCopy(){ const tube=!!st.tube, flow=flowLike(), dive=st.tubeShape==='dive', shaft=st.tubeShape==='shaft', ski=skiLike();
   const set=(id,v)=>{ const e=document.getElementById(id); if(e) e.textContent=v; };
-  for(const id of ['introTube','introFlow','introShaft','introFree']) document.getElementById(id).style.display='none';
-  if(shaft){
+  for(const id of ['introTube','introFlow','introShaft','introSki','introFree']) document.getElementById(id).style.display='none';
+  /* HUD 的三行读数、指令行、按钮文案按关卡换字：同一套排版，滑雪关换成雪上的说法 */
+  const hudK=document.getElementById('hudK'), guide0=document.getElementById('guide'),
+        aimV=document.getElementById('aimVLab'), aimH=document.getElementById('aimHLab'),
+        btn0=document.getElementById('btnStart'), routeR=document.getElementById('routeRow');
+  /* 先把这一栏还原成滑翔的说法，滑雪关再改掉 —— 换关卡时不会留下上一关的字 */
+  if(hudK) hudK.textContent='飞行状态';
+  if(aimV) aimV.textContent='高度 W/S';
+  if(aimH) aimH.textContent='航向 A/D';
+  if(routeR) routeR.style.display='flex';
+  if(btn0) btn0.textContent='开始飞翔';
+  /* 触屏那排键也跟着关卡换字。▲/▼ 在滑翔关是拉杆推杆，在雪上是蹲低与刹车 ——
+     箭头读不出来；「落地」在雪上按了什么也不会发生（没有落地兑现这一层），直接藏掉。 */
+  const tb=k=>document.querySelector(`#touch button[data-k="${k}"]`);
+  const tW=tb('w'), tS=tb('s'), tE=tb('e');
+  if(tW) tW.textContent='▲'; if(tS) tS.textContent='▼'; if(tE) tE.style.display='';
+  if(ski){
+    document.getElementById('introTitle').textContent='雪坡赛道 · 单板下滑';
+    document.getElementById('introSub').textContent='从山顶往下滑 · 穿 '+SKI.GATES+' 道旗门 · 开局 '+SKI.CLOCK+
+      ' 秒、穿一道续 '+SKI.BONUS+' 秒 · 坡给速度、蹲低更冲、后刃刹车 · 撞石头只掉速不会死 · 一局约 60–90 秒';
+    set('kGates',SKI.GATES); set('kPad',SKI.FINISH_PAD);
+    set('kCruise',Math.round(Math.sqrt(9.8*Math.sin(Math.atan(-SKI.GRADE))*SKI.GRAB/(SKI.DRAG))));
+    /* 两个刹车读数分开写：单纯按 S 是 DRAG×BRAKE_X，边压板边刹还要乘上刮雪的 (1+SCRUB)。
+       第一版只写后者（11），可第 3 条又说窄门要刹到 13 以内 —— 玩家会以为自相矛盾。 */
+    set('kTuck',SKI.VMAX);
+    set('kBrake',Math.round(Math.sqrt(9.8*Math.sin(Math.atan(-SKI.GRADE))*SKI.GRAB/(SKI.DRAG*SKI.BRAKE_X))));
+    set('kBrake2',Math.round(Math.sqrt(9.8*Math.sin(Math.atan(-SKI.GRADE))*SKI.GRAB/(SKI.DRAG*(1+SKI.SCRUB*0.6)*SKI.BRAKE_X))));
+    set('kRing',SKI.RING*2); set('kNarrow',SKI.NARROW[Object.keys(SKI.NARROW)[0]]*2);
+    set('kFastMin',SKI.FAST_MIN); set('kFastX',SKI.FAST_X);
+    set('kSlowMax',SKI.SLOW_MAX); set('kSlowX',SKI.SLOW_X);
+    set('kBould',SKI.GATES*SKI.PER_GAP); set('kClock',SKI.CLOCK); set('kBonus',SKI.BONUS);
+    set('kClockMax',SKI.CLOCK_MAX); set('kUnlock',SKI.UNLOCK);
+    if(hudK) hudK.textContent='滑雪状态';
+    if(aimV) aimV.textContent='蹲低/刹车 W/S';
+    if(aimH) aimH.textContent='压板 A/D';
+    if(tW) tW.textContent='蹲低'; if(tS) tS.textContent='刹车'; if(tE) tE.style.display='none';
+    if(routeR) routeR.style.display='none';
+    if(btn0) btn0.textContent='开始下滑';
+    if(guide0) guide0.textContent='跟着亮起来的旗门滑 · ◀▶/A D 左右压板';
+    document.getElementById('introSki').style.display='block';
+  } else if(shaft){
     /* 俯冲井有自己的一段文案：这一档是垂直往下掉，借用闸门线那段会让玩家读到
        "横穿的闸门线 / 缓降的线"，和标题的"垂直往下"自相矛盾（口数、偏移、收窄、时限也不同）。 */
     const topH=Math.round((st.rings[0].y-terrainH(st.rings[0].x,st.rings[0].z))/5)*5;
