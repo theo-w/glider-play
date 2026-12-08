@@ -2191,6 +2191,9 @@ const LIGHT=[0.42,0.78,0.46], FOG=[0.79,0.72,0.62], FOGK=0.00082;
 const SKY_TOP=[0.20,0.34,0.47], SKY_HORIZON=[0.87,0.73,0.57], SKY_GLOW=[0.26,0.13,0.05];
 gl.enable(gl.DEPTH_TEST);
 let cam=[0,0,0], last=performance.now(), fps=60, hudT=0, sinkSm=0, mv=null, aglBand=1e9, gated=false;
+/* 第三人称镜头的方向单独存一份、慢半拍跟机身（参考录屏里转向是"伞在画面里偏转、镜头追上去"，
+   不是一按键整个世界转）。只慢镜头，机身姿态与判定仍走 st.yaw/st.pitch。 */
+let camYaw=0, camPitch=0, camInit=0;
 let fpA={yaw:0,pitch:0,roll:0};   /* 第一人称相机的低通姿态 */
 let SIMFAST=false;   /* 验证脚本用：跳过渲染与 HUD，物理由脚本按固定步长推进 */
 function frame(now){
@@ -2264,17 +2267,30 @@ function frame(now){
        非形态档 mo=0 且 delta=0 ⇒ 相机与上一轮逐帧一致，C1/M0 的历史截图与读数仍然可比。 */
     /* 俯冲构图（视频借鉴）：diveK 把机位拉近抬高、视点往下压——地面在画面里占比变大，
        "向下冲"从读数变成构图。diveK=0（不俯冲）时逐项回到原值，巡航与瞄准不受影响。 */
+    /* 镜头方向低通：约 0.33s 追上机身。按下转向的那一瞬间机先在画面里偏转，镜头再追，
+       玩家读到的就是"伞在转弯"而不是"画面在转"（参考录屏就是这个读法）。
+       实测按住 D：机身转 60 度多时镜头落后约 18 度，松手后 0.4s 内追平，瞄准不受影响。
+       要更贴手就把 3.0 调大（6.0 ≈ 立刻跟随 = 改之前的感觉），要更飘就调小。 */
+    if(!camInit){ camYaw=st.yaw; camPitch=st.pitch; camInit=1; }
+    let dyw=st.yaw-camYaw; while(dyw>Math.PI)dyw-=2*Math.PI; while(dyw<-Math.PI)dyw+=2*Math.PI;
+    const kc=Math.min(1,dt*3.0);
+    camYaw+=dyw*kc; camPitch+=(st.pitch-camPitch)*kc;
+    const mc=modelMatrix(0,0,0,1,1,1,camYaw,camPitch,0);
+    const cf=[mc[8],mc[9],mc[10]], cu=[mc[4],mc[5],mc[6]];
     const back=9.5 - 1.4*diveK + (st.modeFeature? 2.6*st.morphA - 1.2*(1-st.morphA) : 0);
     const upk =2.45 + 0.9*diveK + (st.modeFeature? 1.6*st.morphA : 0);
-    const want=[st.pos[0]-f[0]*back+u[0]*upk, st.pos[1]-f[1]*back+u[1]*(upk+lift*1.6), st.pos[2]-f[2]*back+u[2]*upk];
+    const want=[st.pos[0]-cf[0]*back+cu[0]*upk, st.pos[1]-cf[1]*back+cu[1]*(upk+lift*1.6), st.pos[2]-cf[2]*back+cu[2]*upk];
     const k=Math.min(1,dt*6.5);
     cam[0]+= (want[0]-cam[0])*k; cam[1]+=(want[1]-cam[1])*k; cam[2]+=(want[2]-cam[2])*k;
     const ground=terrainH(cam[0],cam[2])+2; if(cam[1]<ground) cam[1]=ground;
     pushOutRocks(cam);
-    /* 高速/俯冲的相机轻抖：幅度上限约 0.1m，只加在镜头位置上，不进碰撞 */
-    const shk=diveK*0.10+Math.max(0,st.air-24)*0.006;
-    if(shk>0.004){ cam[0]+=Math.sin(t*39.7)*shk; cam[1]+=Math.sin(t*47.3+1.7)*shk*0.7; cam[2]+=Math.sin(t*43.1+3.1)*shk; }
-    look=[st.pos[0]+f[0]*9, st.pos[1]+f[1]*9+u[1]*(0.35+lift*2.2) - 6.0*diveK, st.pos[2]+f[2]*9];
+    /* 高速/俯冲的相机轻抖：只加在镜头位置上，不进碰撞、不进判定。
+       压过一轮（原来幅度 0.10m、约 40Hz）：俯冲井里 diveK 全程打满，四十赫兹的位移
+       在手机上会错位成一整局的嗡嗡震，玩家反馈"画面抖得太厉害"。
+       现在约 7.5Hz、幅度 0.035m，读起来是低频 rumble 而不是震；要彻底关掉把 0.035 改 0。 */
+    const shk=diveK*0.035+Math.max(0,st.air-24)*0.002;
+    if(shk>0.002){ cam[0]+=Math.sin(t*7.5)*shk; cam[1]+=Math.sin(t*6.3+1.7)*shk*0.6; cam[2]+=Math.sin(t*8.2+3.1)*shk; }
+    look=[st.pos[0]+cf[0]*9, st.pos[1]+cf[1]*9+cu[1]*(0.35+lift*2.2) - 6.0*diveK, st.pos[2]+cf[2]*9];
     viewUp=[0,1,0]; fov=(60+Math.min(27, st.air*1.15) + 9*diveK + (st.modeFeature? 7*(1-st.morphA)-3*st.morphA : 0))*G2R;
   }
   const aspect=canvas.width/canvas.height;
