@@ -110,11 +110,15 @@ button.warn{background:var(--amber);border-color:#ffb077;color:#2a1206}
 #modal .num{font-size:12.5px;color:#a9b7ac;line-height:1.8;margin-bottom:10px}
 .rate{display:flex;gap:7px;margin:8px 0 14px}
 .rate button{flex:1;padding:8px 0}
-#touch{position:fixed;left:14px;bottom:14px;display:none;gap:8px;pointer-events:auto;z-index:5}
+#touch{position:fixed;left:14px;bottom:14px;display:none;gap:8px;pointer-events:auto;z-index:5;flex-wrap:wrap;max-width:calc(100vw - 28px)}
 #touch button{width:56px;height:56px;font-size:15px;touch-action:none}
 #touch button.on{color:#e0752f;border-color:#e0752f}
+#touch button.cta{border-color:#e0752f;color:#e0752f;box-shadow:0 0 12px rgba(224,117,47,.55)}
 canvas#gl{touch-action:none}
 #btnHelp{position:fixed;top:12px;left:12px;z-index:8;width:34px;height:34px;border-radius:50%;font-size:16px;background:rgba(6,12,15,.78);color:#f4efe6;border:1px solid rgba(244,239,230,.22);cursor:pointer}
+#btnAssist{position:fixed;right:12px;bottom:56px;z-index:8;padding:8px 14px;border-radius:20px;font-size:12px;font-weight:600;background:rgba(6,12,15,.78);color:#f4efe6;border:1px solid rgba(244,239,230,.22);cursor:pointer;touch-action:none}
+#btnAssist.on{color:#e0752f;border-color:#e0752f;box-shadow:0 0 10px rgba(224,117,47,.4)}
+#btnSound{position:fixed;right:12px;top:12px;z-index:8;padding:8px 12px;border-radius:20px;font-size:13px;line-height:1;background:rgba(6,12,15,.78);color:#f4efe6;border:1px solid rgba(244,239,230,.22);cursor:pointer;touch-action:none}
 #helpModal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,12,15,.86);pointer-events:auto;z-index:12}
 #panelToggle{display:none;margin-left:8px;font-size:10.5px;padding:3px 7px}
 @media (max-width:880px){
@@ -210,10 +214,12 @@ canvas#gl{touch-action:none}
     <li><b>连击满 <span id="fUnlock">8</span> 解锁飞翼套装</b>（翼面与航迹换色），跑完 <span id="fGates2">10</span> 道按 <b>E</b> 把剩余高度兑成积分；名次 D→S 和历史最佳记在这台设备上。</li>
   </ol></div>
   <button class="go" id="btnStart">开始飞翔</button>
-  <div class="meta">屏幕中心的圆点 = 你去的方向 · 青线连到下一个环 · 淡青管道 = 进近方向 · 淡青点 = 压坡后 2 秒的位置 · 穿窄缝有加分 · 擦环会告诉你偏出几米<br><div id="metaTouch" style="display:none"><b>触屏操作</b>：拖拽屏幕=转向/俯仰 · 底部按住 ◀▶ 转向、▲▼ 俯仰 · <b>「改平」</b>改平 · <b>「倾」</b>陀螺仪转向（需系统浏览器打开）· <b>开伞</b>/<b>落地</b> 见标注 · 左上 ? 随时看帮助</div><div id="metaDesk"><b>键盘操作</b>：W/S 俯仰 · A/D 滚转 · <b>空格 改平归零</b> · E 着陆模式（自动改平 · 仍可转向）· <b>F 开伞/收翼（形态档才有）</b> · R 重来 · 左上 ? 随时看帮助</div></div>
+  <div class="meta">屏幕中心的圆点 = 你去的方向 · 青线连到下一个环 · 淡青管道 = 进近方向 · 淡青点 = 压坡后 2 秒的位置 · 穿窄缝有加分 · 擦环会告诉你偏出几米<br><div id="metaTouch" style="display:none"><b>触屏操作</b>：拖拽屏幕=转向/俯仰 · 底部按钮排（排不下会自动换行）：◀▶ 转向 · ▲▼ 俯仰 · <b>「改平」</b>输入归零 · <b>「倾」</b>陀螺仪转向（需系统浏览器打开）· <b>开伞/收翼</b>换形态 · <b>「落地」</b>把高度兑成分数（可兑现时按钮会变橙）· 右下 <b>AI 辅飞</b>松手自动修航线 · 右上 🔊 音效开关 · 左上 ? 随时看帮助</div><div id="metaDesk"><b>键盘操作</b>：W/S 俯仰 · A/D 滚转 · <b>空格 改平归零</b> · E 着陆模式（自动改平 · 仍可转向）· <b>F 开伞/收翼（形态档才有）</b> · R 重来 · 左上 ? 随时看帮助</div></div>
 </div></div>
 
 <button id="btnHelp" title="帮助">?</button>
+<button id="btnAssist" title="AI 辅飞：松手自动改平 + 朝下一个环修航向">AI 辅飞</button>
+<button id="btnSound" title="音效开关（同 M 键）">🔊</button>
 <div id="sendBar"><button id="btnSend">交回这一轮结果（CSV）</button>
   <span>记录只存在这台设备的浏览器里，导出后发给我就行</span></div>
 <div id="helpModal"><div class="box"><h2>怎么玩</h2><div id="helpBody" style="font-size:13px;line-height:1.7"></div>
@@ -301,7 +307,7 @@ const DEVICE=(matchMedia('(pointer:coarse)').matches?'touch|':'desktop|')+innerW
   '|dpr'+(devicePixelRatio||1);
 /* ?assist=1：系统代劳转向（玩家只管高度与着陆）。这是下一轮的候选档，不是本轮因子，
    投放链接不带这个参数，因此不会污染盲测分组。 */
-const ASSIST=DEBUG && PARAMS.get('assist')==='1';   /* 代劳转向只在 ?debug=1 下生效 */
+let ASSIST=DEBUG && PARAMS.get('assist')==='1';   /* ?debug=1&assist=1 可预开；玩家也可局中点「AI 辅飞」或按 T 开关 */
 
 /* 未参与实验的变量固定在对照值：延迟 140ms、升阻比 9、无气流、山地地形 */
 const DEFAULTS = { tau:0.14, ld:9.0, nThermal:0, amp:250, ridge:210, cam:'tp' };
@@ -1438,6 +1444,22 @@ function markInput(){ if(st.alive&&current&&current.firstInput==null) current.fi
 function levelOut(){ keys.w=keys.s=keys.a=keys.d=false; drag=null; flare=0; pitchCmd=0; rollCmd=0;
   if(gyro.on) gyroRecentre();
   toast('改平 · 输入归零'); }
+/* 着陆模式入口收敛成一个函数（键盘 E 与触屏「落地」共用）。
+   关键补充：收翼状态的配平速度顶出软着陆窗口（air ≤ 19.6 才算就绪），
+   收翼按落地 = 永远"太快 · 拉杆减速" = 玩家读到的"按了落地却没有落地动作"。
+   所以进入着陆的那一刻自动开伞：伞翼把俯冲攒的速度换进窗口，落地才是一次看得见的动作。
+   与"俯冲自动收翼"对称：俯冲意图→收翼，着陆意图→开伞，单向触发不来回抖。 */
+function flareToggle(){
+  const on=flare<=0;
+  if(!on){ flare=0; toast('取消着陆模式'); return; }
+  keys.a=keys.d=false;
+  let extra='';
+  if(st.modeFeature && st.alive && st.morph===0){
+    st.morph=1; st.liftBase=st.pos[1]; st.liftMax=0; st.morphFlash=1;
+    extra=' · 自动开伞 · 伞翼正把速度换进着陆窗口'; audioPing(520); }
+  flare=9e9;
+  toast('着陆模式 · 拉杆进近（仍可转向 · 再'+(COARSE?'点「落地」':'按 E')+'取消）'+extra);
+}
 /* F = 形态切换（收翼 ⇄ 开伞）。它是唯一一个"改变飞行性质"而不是"改变当前指令"的键：
    俯仰与滚转都在同一个形态里微调，开伞换的是可飞范围本身。
    非形态档按了也给一句提示，别让"按了没反应"被当成 bug（ADR 0008 的同一条教训）。 */
@@ -1570,7 +1592,8 @@ function paintMarkers(){
 /* 气流音效：只有进入气流时才有低频嗡鸣，进第一次加一声提示音；不做背景音乐 */
 let AC=null, hum=null, humGain=null, muted=false;
 function audioInit(){
-  if(AC||muted) return;
+  if(muted) return;
+  if(AC){ if(AC.state==='suspended'){ AC.resume().catch(()=>{}); } return; }
   try{
     AC=new (window.AudioContext||window.webkitAudioContext)();
     hum=AC.createOscillator(); hum.type='sine'; hum.frequency.value=98;
@@ -1578,13 +1601,17 @@ function audioInit(){
     humGain=AC.createGain(); humGain.gain.value=0;
     hum.connect(lp); lp.connect(humGain); humGain.connect(AC.destination); hum.start();
   }catch(_){ AC=null; }
+  /* 解锁确认音：玩家报"没有声音"时， first tap 就要给出"声音已活"的证据，
+     否则静音开关/增益太低/解锁失败三种原因在屏幕上无法区分。 */
+  if(AC && !audioInit._greet){ audioInit._greet=1; audioPing(660);
+    toast('音效已开 · 穿环/连击/开伞/落地都有提示音 · 右上 🔊 可关'); }
 }
 function audioWind(v,air,morphA){ if(!AC||!humGain) return;
   /* 风声跟着空速走：收翼顶到 25 m/s 时明显比开伞 17 m/s 尖、响；开伞那一刻音高往下掉。
      这是形态的第四个屏幕以外的证据（前三个：翼面几何、伞翼、翼迹、镜头 FOV）。
      气流柱内仍按气流强度主导，两个来源不叠加上限。 */
   const airK = (air==null||muted)? 0 : Math.max(0,Math.min(1,(air-14)/14));
-  const g=(muted)? 0 : (v>0? Math.min(0.22, v*0.042) : airK*0.085);
+  const g=(muted)? 0 : (v>0? Math.min(0.30, v*0.055) : airK*0.11);
   humGain.gain.setTargetAtTime(g, AC.currentTime, 0.16);
   const f0=92+(v>0? v*16 : airK*54)-((morphA!=null? morphA : 0)*24);
   hum.frequency.setTargetAtTime(f0, AC.currentTime, 0.22); }
@@ -1595,12 +1622,13 @@ function audioPing(base){ if(!AC||muted) return;
     o.frequency.setValueAtTime(f0, AC.currentTime);
     o.frequency.exponentialRampToValueAtTime(f0*1.87, AC.currentTime+0.2);
     g.gain.setValueAtTime(0.0001, AC.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.09, AC.currentTime+0.03);
+    g.gain.exponentialRampToValueAtTime(0.16, AC.currentTime+0.03);
     g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime+0.5);
     o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime+0.55);
   }catch(_){} }
-addEventListener('pointerdown', audioInit, {once:true});
-addEventListener('keydown', audioInit, {once:true});
+addEventListener('pointerdown', audioInit);
+addEventListener('keydown', audioInit);
+addEventListener('touchend', audioInit);
 const KEYMAP={KeyW:'w',KeyS:'s',ArrowUp:'w',ArrowDown:'s',KeyA:'a',KeyD:'d',ArrowLeft:'a',ArrowRight:'d'};
 addEventListener('keydown',e=>{
   const k=KEYMAP[e.code]; if(k){ keys[k]=true; e.preventDefault(); markInput(); }
@@ -1608,18 +1636,17 @@ addEventListener('keydown',e=>{
      配平速度提到 21 m/s 后，原来 1.15 s 的瞬时拉杆根本来不及把速度降下来，
      几乎每次落地都判坠地，"高度兑现"这条机制等于没有。
      推杆（S）也能取消，避免按错之后被锁在抬头姿态里。 */
-  if(e.code==='KeyE'){ const on=flare<=0; if(on){ keys.a=keys.d=false; }
-    flare=on?9e9:0; toast(on?'着陆模式 · 拉杆进近（A/D 仍可转向 · 再按 E 取消）':'取消着陆模式'); }
+  if(e.code==='KeyE'){ flareToggle(); }
   if(e.code==='Space'){ e.preventDefault(); markInput(); levelOut(); }
   if(e.code==='KeyF'){ morphToggle(); }
+  if(e.code==='KeyT'){ assistToggle(); }
   if(e.code==='KeyR' && st.alive){ toast('会话重启'); newSession(); }
   if(e.code==='KeyC' && CAM_TUNABLE){
     const order=['tp','fp','wing'];
     st.cam=order[(order.indexOf(st.cam)+1)%3];
     toast('视角 · '+CAM_NAME[st.cam]);
   }
-  if(e.code==='KeyM'){ muted=!muted; if(!muted) audioInit(); audioWind(0);
-    toast('气流音效 '+(muted?'关':'开')); }
+  if(e.code==='KeyM'){ setMuted(!muted); }
   if(e.code==='Enter' && !st.alive){ resume(); }
 });
 addEventListener('keyup',e=>{ const k=KEYMAP[e.code]; if(k) keys[k]=false; });
@@ -1632,8 +1659,7 @@ addEventListener('pointerup',()=>{ drag=null; rollCmd=0; pitchCmd=0; });
 document.querySelectorAll('#touch button').forEach(b=>{
   const k=b.dataset.k;
   b.addEventListener('pointerdown',e=>{ e.preventDefault();
-    if(k==='e'){ const on=flare<=0; if(on){ keys.a=keys.d=false; }
-      flare=on?9e9:0; toast(on?'着陆模式 · 拉杆进近（仍可转向 · 再按落地取消）':'取消着陆模式'); }
+    if(k==='e'){ flareToggle(); }
     else if(k==='level'){ levelOut(); } else if(k==='f'){ morphToggle(); }
     else if(k==='gyro'){ gyroToggle(b); return; }
     else keys[k]=true; markInput(); });
@@ -1645,6 +1671,12 @@ document.querySelectorAll('#touch button').forEach(b=>{
   b.addEventListener('touchend',()=>{ keys[k]=false; });
   b.addEventListener('touchcancel',()=>{ keys[k]=false; });
 });
+/* 音效开关做成可见按钮：M 键只有键盘玩家够得着，触屏玩家既看不到状态也关不掉。 */
+const SND=document.getElementById('btnSound');
+function setMuted(v){ muted=v; if(!muted) audioInit(); audioWind(0);
+  if(SND) SND.textContent = muted? '🔇' : '🔊';
+  toast('音效 '+(muted?'关':'开')); }
+if(SND) SND.addEventListener('pointerdown',e=>{ e.preventDefault(); setMuted(!muted); });
 addEventListener('blur',()=>{ keys.w=keys.s=keys.a=keys.d=false; drag=null; });
 document.addEventListener('visibilitychange',()=>{ if(document.hidden){ keys.w=keys.s=keys.a=keys.d=false; drag=null; } });
 const COARSE=matchMedia('(pointer:coarse)').matches;
@@ -1686,6 +1718,16 @@ function gyroToggle(btn){
       .catch(()=>toast('陀螺仪授权失败 · App 内置浏览器常如此 · 请复制链接改用 Safari/Chrome 打开'));
   } else attach();
 }
+/* AI 辅飞：松手时自动改平、并朝下一个环修正航向与高度（原有 ?debug&assist=1 的代劳逻辑，
+   现在做成玩家可局的开关）。opt-in：默认关，开启后在 CSV device 列打 |assist 标记，不污染盲测口径。 */
+function assistToggle(){
+  ASSIST=!ASSIST;
+  if(ASSIST && current && !/\|assist/.test(current.device||'')) current.device=(current.device||'')+'|assist';
+  const b=document.getElementById('btnAssist'); if(b) b.classList.toggle('on',ASSIST);
+  toast(ASSIST? 'AI 辅飞 · 开 · 松手自动改平 + 朝下一个环修航向（再按 T 或点 AI 关闭）'
+              : 'AI 辅飞 · 关 · 回到全手动');
+  audioPing(ASSIST? 560 : 320);
+}
 /* 帮助模式：? 键随时调出操作卡，打开期间模拟暂停（玩家反馈"开始不知道怎样操作"）。 */
 let helpOpen=false;
 function helpToggle(){
@@ -1694,10 +1736,12 @@ function helpToggle(){
   if(helpOpen){ keys.w=keys.s=keys.a=keys.d=false; drag=null;
     document.getElementById('helpBody').innerHTML=
       (COARSE?document.getElementById('metaTouch').innerHTML:document.getElementById('metaDesk').innerHTML)+
-      '<div style="margin-top:8px">目标：穿环续时间 · 跑完 10 口按落地把高度兑成积分 · 左上 ? 可再打开本页</div>';
+      '<div style="margin-top:8px">目标：穿环续时间 · 跑完 10 口按落地把高度兑成积分 · 左上 ? 可再打开本页</div>'+
+      '<div style="margin-top:6px;color:#9fd8e8">AI 辅飞（右下 AI 键 / T）：松手自动改平并朝下一个环修航向 · 还不太会操作时可以先开着找感觉</div>';
   }
 }
 document.getElementById('btnHelp').addEventListener('pointerdown',e=>{ e.preventDefault(); helpToggle(); });
+document.getElementById('btnAssist').addEventListener('pointerdown',e=>{ e.preventDefault(); assistToggle(); });
 document.getElementById('btnHelpClose').addEventListener('pointerdown',e=>{ e.preventDefault(); if(helpOpen) helpToggle(); });
 function toast(t){ const el=document.getElementById('toast'); el.textContent=t; el.style.opacity=1;
   clearTimeout(toast._t); toast._t=setTimeout(()=>el.style.opacity=0,900); }
@@ -1746,7 +1790,7 @@ function newSession(){
                          : '宽口推杆冲 · 窄口拉杆对正')
         : '竖管赛道 · 沿螺旋往下穿 '+course().GATES+' 口 · 开局 '+course().CLOCK+'s · 穿一口续 '+course().BONUS+'s · 连击有倍率 · '+
           (st.modeFeature? '收翼抢时间 · F 开伞对正窄口' : '窄口拉杆减速'))
-    : '跟着青线和青色环飞 · 穿环得分 · 落地前按 E 兑现高度'); },1200);
+    : '跟着青线和青色环飞 · 穿环得分 · 落地前'+(COARSE?'点「落地」':'按 E')+'兑现高度'); },1200);
   st.t0=performance.now(); st.startedAt=Date.now();
   fpA.yaw=st.yaw; fpA.pitch=st.pitch; fpA.roll=st.roll;
   current={ pid:PID, idx:sessions.length+1, varKey:activeVar, code:lv.code, note:lv.note,
@@ -1966,6 +2010,14 @@ function frame(now){
   if(st.alive && !gated && !helpOpen){
     pitchCmd = keys.w?1 : keys.s?-1 : (drag?pitchCmd:0);
     rollCmd  = drag? rollCmd : (keys.a?-1 : keys.d?1 : 0);
+    /* 俯冲自动收翼：开着伞推杆俯冲时默认先收翼再冲，把"按 F 收翼 + 推杆"两步合成一步。
+       只认玩家自己的俯冲意图（键盘 S / 触屏下拉 / 陀螺仪前倾），不含 AI 辅飞的修正；
+       单向触发——改平不自动开伞，避免来回抖。只在形态档、活着、非着陆段。 */
+    const diveIntent = keys.s || (gyro.on && flare<=0 && gyro.pitch<-0.3) || (drag && pitchCmd<-0.3);
+    if(st.modeFeature && st.alive && flare<=0 && st.morph===1 && diveIntent){
+      st.morph=0; st.liftBase=null; st.morphFlash=1;
+      toast('俯冲 · 自动收翼 · 要开伞再按 F'); audioPing(300);
+    }
     if(ASSIST && mkTarget && st.agl>130 && !flare && !(keys.w||keys.s||keys.a||keys.d||drag)){
       const adx=mkTarget.x-st.pos[0], adz=mkTarget.z-st.pos[2], adY=mkTarget.y-st.pos[1];
       let arel=Math.atan2(adx,adz)-st.yaw; arel=Math.atan2(Math.sin(arel),Math.cos(arel));
@@ -2415,6 +2467,11 @@ function frame(now){
       const bt=document.getElementById('btnMorph');
       if(bt){ bt.style.display = st.modeFeature? 'block':'none';
         bt.textContent = st.morph? '收翼' : '开伞'; } }
+    /* 落地 CTA：可兑现时让「落地」按钮呼吸橙。旧版指引只写"按 E"，
+       触屏上底部按钮排又溢出屏幕 ⇒ 真人根本找不到落地入口（"无落地动作"的根因）。 */
+    const landBtn=document.querySelector('#touch button[data-k="e"]');
+    if(landBtn){ landBtn.classList.toggle('cta', st.alive && flare<=0 &&
+      (st.ringHits>=st.rings.length || st.agl<=CASH_KNEE+40)); }
     /* 速度带：把"哪一段速度才有加分"画出来。两个阈值分别属于两个形态，
        中间带（21.4 附近）两边都吃不到 —— 不写出来，F 就只是一个更慢的减速键。 */
     const bandRow=document.getElementById('bandRow'), sb=document.getElementById('spdBand');
@@ -2495,7 +2552,7 @@ function frame(now){
         : hd<70? (mkAlign? rn+' 对准了 · 保持航向穿过去' : rn+' 就在前面 · '+turn)
         : '下一个 '+rn+' · '+Math.round(hd)+'m · '+turn+' · '+alt;
       if(phase==='land'){
-        g.textContent = flare>0? landTxt : '按 E 兑现 '+cashNow+' 分（约 '+estLand+'s 落地）· 空格改平';
+        g.textContent = flare>0? landTxt : '按'+(COARSE?'「落地」':' E')+' 兑现 '+cashNow+' 分（约 '+estLand+'s 落地）· '+(COARSE?'「改平」':'空格')+'改平';
         g.style.color = (!farGround && okLand)? '#9fe8c4' : '#ffc98a';
         lc.textContent = flare>0? landTxt : '按 E 兑现 '+cashNow+' 分 · 约 '+estLand+'s';
         lc.style.opacity = 1;
@@ -2515,7 +2572,7 @@ function frame(now){
         : (okLand? '就绪 · 拉杆落地' : whyLand);
       document.getElementById('hLand').style.color = (!farGround && okLand)? '#9fe8c4' : '#ffc98a';
     } else {
-      document.getElementById('guide').textContent = st.tube? '赛道穿完 · 按 E 落地兑现剩余高度' : '跟着亮青色的环飞';
+      document.getElementById('guide').textContent = st.tube? '赛道穿完 · '+(COARSE?'点「落地」':'按 E')+'兑现剩余高度' : '跟着亮青色的环飞';
       document.getElementById('hTarget').textContent='—';
       const aim0=document.getElementById('aim'); if(aim0) aim0.style.opacity=0.3;
       document.getElementById('landRow').style.display='none';
