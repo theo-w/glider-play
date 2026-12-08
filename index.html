@@ -1999,7 +1999,7 @@ function frame(now){
   const fp=st.cam!=='tp';
   /* 俯冲镜头（借鉴滑翔视频的"向下冲"）：下降率一大，FOV 再踢一档 + 第三人称相机轻抖。
      只加镜头与屏幕证据，不进物理、不进判定——CSV 38 列不动。 */
-  const diveK=Math.max(0,Math.min(1,(st.sink-6)/10));
+  const diveK=Math.max(0,Math.min(1,(st.sink-5)/8));   /* 实测评定：持续俯冲 sink 峰值约 12.8，此式在深俯冲打满 */
   let look, viewUp, fov, near=0.6;
   if(fp){
     /* 第一人称：姿态走一阶低通（约 90ms）滤掉高频抖动但仍跟手；
@@ -2020,8 +2020,10 @@ function frame(now){
     const lift=Math.max(-1,Math.min(1,-st.sink/6));
     /* 形态档才有镜头变化：收翼贴近一点 + FOV 更宽（速度感），开伞拉远抬高（伞衣入画）+ FOV 收窄。
        非形态档 mo=0 且 delta=0 ⇒ 相机与上一轮逐帧一致，C1/M0 的历史截图与读数仍然可比。 */
-    const back=9.5 + (st.modeFeature? 2.6*st.morphA - 1.2*(1-st.morphA) : 0);
-    const upk =2.45 + (st.modeFeature? 1.6*st.morphA : 0);
+    /* 俯冲构图（视频借鉴）：diveK 把机位拉近抬高、视点往下压——地面在画面里占比变大，
+       "向下冲"从读数变成构图。diveK=0（不俯冲）时逐项回到原值，巡航与瞄准不受影响。 */
+    const back=9.5 - 1.4*diveK + (st.modeFeature? 2.6*st.morphA - 1.2*(1-st.morphA) : 0);
+    const upk =2.45 + 0.9*diveK + (st.modeFeature? 1.6*st.morphA : 0);
     const want=[st.pos[0]-f[0]*back+u[0]*upk, st.pos[1]-f[1]*back+u[1]*(upk+lift*1.6), st.pos[2]-f[2]*back+u[2]*upk];
     const k=Math.min(1,dt*6.5);
     cam[0]+= (want[0]-cam[0])*k; cam[1]+=(want[1]-cam[1])*k; cam[2]+=(want[2]-cam[2])*k;
@@ -2030,7 +2032,7 @@ function frame(now){
     /* 高速/俯冲的相机轻抖：幅度上限约 0.1m，只加在镜头位置上，不进碰撞 */
     const shk=diveK*0.10+Math.max(0,st.air-24)*0.006;
     if(shk>0.004){ cam[0]+=Math.sin(t*39.7)*shk; cam[1]+=Math.sin(t*47.3+1.7)*shk*0.7; cam[2]+=Math.sin(t*43.1+3.1)*shk; }
-    look=[st.pos[0]+f[0]*9, st.pos[1]+f[1]*9+u[1]*(0.35+lift*2.2), st.pos[2]+f[2]*9];
+    look=[st.pos[0]+f[0]*9, st.pos[1]+f[1]*9+u[1]*(0.35+lift*2.2) - 6.0*diveK, st.pos[2]+f[2]*9];
     viewUp=[0,1,0]; fov=(60+Math.min(27, st.air*1.15) + 9*diveK + (st.modeFeature? 7*(1-st.morphA)-3*st.morphA : 0))*G2R;
   }
   const aspect=canvas.width/canvas.height;
@@ -2052,8 +2054,11 @@ function frame(now){
   gl.uniform3fv(uT.light,LIGHT); gl.uniform3fv(uT.fog,FOG); gl.uniform1f(uT.fogK,FOGK);
   gl.uniform3fv(uT.cam,cam);
   gl.bindVertexArray(terrainVAO); gl.drawElements(gl.TRIANGLES,terrainIdx,gl.UNSIGNED_INT,0);
-  /* 云团：不透明 + 深度写，与地形/岩柱正确互相遮挡；远处的团被雾融进暖色天光 */
+  /* 云团：远处不透明 + 深度写（与地形/岩柱正确互遮、融进暖色天光）；
+     近相机 60m 内改为淡出且不写深度——钻进云里是一层白雾，而不是一堵挡住视线的硬墙。
+     60m 处 alpha=1 与远区连续，不产生突跳。 */
   gl.useProgram(progProp);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   {
     const WRX=900, WRY=320;
     for(const cl of cloudClusters){
@@ -2063,13 +2068,21 @@ function frame(now){
       const cx=cam[0]+wx, cz=cam[2]+wz;
       let cy=cam[1]+ry; const floorY=terrainH(cx,cz)+30; if(cy<floorY) cy=floorY;
       for(const pf of cl.puffs){
+        const px2=cx+pf.dx, py2=cy+pf.dy, pz2=cz+pf.dz;
+        const dcam=Math.hypot(px2-cam[0],py2-cam[1],pz2-cam[2]);
+        let ca=1;
+        /* 25m 内几乎全透（只剩一层薄雾），25→65m 淡入，65m 起完全不透明 */
+        if(dcam<=65){ ca=(dcam-25)/40; if(ca<0.04) ca=0.04; if(dcam<14) ca=0.04; }
+        gl.depthMask(ca>=1);
+        gl.uniform1f(uP.alpha,ca);
         gl.uniform3fv(uP.color,[0.985*pf.tone,0.99*pf.tone,pf.tone]);
         gl.uniformMatrix4fv(uP.model,false,new Float32Array(modelMatrix(
-          cx+pf.dx, cy+pf.dy, cz+pf.dz, pf.sx,pf.sy,pf.sz, 0,0,0)));
+          px2,py2,pz2, pf.sx,pf.sy,pf.sz, 0,0,0)));
         gl.bindVertexArray(puffMesh.vao); gl.drawElements(gl.TRIANGLES,puffMesh.count,gl.UNSIGNED_SHORT,0);
       }
     }
   }
+  gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(uP.alpha,1);
   gl.uniformMatrix4fv(uP.proj,false,proj); gl.uniformMatrix4fv(uP.view,false,view);
   gl.uniform3fv(uP.light,LIGHT); gl.uniform3fv(uP.fog,FOG); gl.uniform1f(uP.fogK,FOGK); gl.uniform1f(uP.alpha,1);
   /* 岩柱：窄缝与低空参照物（按距离剔除，远处本来就被雾盖掉） */
@@ -2252,13 +2265,19 @@ function frame(now){
       const a=st.trail[i-1], b=st.trail[i];
       const dx=b[0]-a[0], dy=b[1]-a[1], dz=b[2]-a[2], L=Math.hypot(dx,dy,dz);
       if(L<0.6) continue;
+      /* 相机身边的翼迹段淡出：第三人称相机就在尾迹带里，不淡出的话管子内壁会糊成一团白。
+         4m 内全透、12m 外完整——翼迹"拉得长/挤得短"的速度证据保留，只去掉贴脸的那截。 */
+      const da=Math.hypot(a[0]-cam[0],a[1]-cam[1],a[2]-cam[2]);
+      const db=Math.hypot(b[0]-cam[0],b[1]-cam[1],b[2]-cam[2]);
+      const nfade=Math.max(0,Math.min(1,(Math.min(da,db)-4)/8));
+      if(nfade<0.03) continue;
       const f=i/st.trail.length;                    /* 越老越淡：尾端消失，不留一条实线 */
       /* 开伞时翼迹转冷青并淡一档：同一段位移，收翼拉得长、开伞挤得短，
          "我变慢了"第一次在屏幕上同时有两个证据（翼迹密度 + 伞面）。 */
       const cool = st.morphA>0.5;
       /* 俯冲时拉线转白加亮（视频里的白色尾迹）：向下的冲刺在尾迹上也有证据 */
       const wht=diveK*0.75;
-      gl.uniform1f(uP.alpha, Math.min(0.8,(cool? 0.30 : (st.unlock? 0.38 : 0.30))*f*(1+0.45*diveK)));
+      gl.uniform1f(uP.alpha, Math.min(0.8,(cool? 0.30 : (st.unlock? 0.38 : 0.30))*f*(1+0.45*diveK)*nfade));
       const bc = cool? [0.66,0.90,1.00] : (st.unlock? [0.62,0.92,1.00] : [1.0,0.87,0.68]);
       gl.uniform3fv(uP.color,[bc[0]+(1-bc[0])*wht, bc[1]+(1-bc[1])*wht, bc[2]+(1-bc[2])*wht]);
       gl.uniformMatrix4fv(uP.model,false,new Float32Array(modelMatrix(
