@@ -1632,8 +1632,8 @@ function gyroToggle(btn){
     addEventListener('deviceorientation',gyroHandler);
     btn.classList.add('on'); toast('陀螺仪 开 · 当前姿态记为中立 · 按改平可重校准'); };
   if(typeof DOE.requestPermission==='function'){
-    DOE.requestPermission().then(r=>{ r==='granted'?attach():toast('陀螺仪未授权'); })
-      .catch(()=>toast('陀螺仪授权失败'));
+    DOE.requestPermission().then(r=>{ r==='granted'?attach():toast('陀螺仪授权被拒 · 请复制链接改用系统浏览器打开'); })
+      .catch(()=>toast('陀螺仪授权失败 · App 内置浏览器常如此 · 请复制链接改用 Safari/Chrome 打开'));
   } else attach();
 }
 function toast(t){ const el=document.getElementById('toast'); el.textContent=t; el.style.opacity=1;
