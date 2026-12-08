@@ -221,8 +221,8 @@ canvas#gl{touch-action:none}
     <li><b>连击满 <span id="fUnlock">8</span> 解锁飞翼套装</b>（翼面与航迹换色），跑完 <span id="fGates2">10</span> 道按 <b>E</b> 把剩余高度兑成积分；名次 D→S 和历史最佳记在这台设备上。</li>
   </ol></div>
   <div id="introShaft" style="display:none"><ol>
-    <li><b>这是一口竖井，不是横着飞</b>：你从约 <span id="sTop">300</span> 米高处开始往下掉，<span id="sGates">8</span> 道遗迹口<b>竖着堆在你正下方</b>，每两道之间落差约 <span id="sDrop">30</span> 米。屏幕上<b>亮青色的那个口</b>就是下一个目标，左上角写着它是<b>第几口</b>、还有多深、要往哪压。</li>
-    <li><b>口不在你正下方，而且越往下越小</b>：前两口是正对着的，第 <span id="sOff">3、4、5、6</span> 口偏出去 <span id="sOffM">8</span> 米（一半偏右、一半偏左）—— 松手就直落，得用 <b>◀▶ / A D</b> 主动压过去。常规口直径 <span id="sRing">32</span> 米，第 <span id="sNarrowIdx">3、5、7</span> 口收成 <span id="sNarrow">24 → 24 → 20m</span>，最后一口只剩 <span id="sLast">18</span> 米，它是唯一让你出井的口。</li>
+    <li><b>这是一口竖井，不是横着飞</b>：你从约 <span id="sTop">300</span> 米高处开始往下掉，<span id="sGates">8</span> 道遗迹口<b>竖着堆在你下方、沿井壁一圈一圈往下绕</b>，每两道之间落差约 <span id="sDrop">36</span> 米。屏幕上<b>亮青色的那个口</b>就是下一个目标，左上角写着它是<b>第几口</b>、还有多深、要往哪压。</li>
+    <li><b>口不在你正下方，得先压方向才够得到</b>：相邻两口横向错开约 <span id="sOffM">19</span> 米、最远的一道离第一口 <span id="sOff">26</span> 米 —— 松手只会直落，必须用 <b>◀▶ / A D</b> 把方向压到口上。<b>收翼俯冲</b>掉得快、往前冲得也远（够得到远处那个口）；<b>开伞</b>会被刹住、掉得慢，用来把方位对正再落进窄口。常规口直径 <span id="sRing">32</span> 米，第 <span id="sNarrowIdx">3、5、7</span> 口收成 <span id="sNarrow">24 → 24 → 20m</span>，最后一口只剩 <span id="sLast">18</span> 米，它是唯一让你出井的口。</li>
     <li><b>大口要冲、小口要对正</b>：常规口要空速 <b><span id="sFastMin">18</span> m/s 以上</b>穿过才有 <span id="sFastX">1.7</span>×；收成小口的那几口要 <b><span id="sSlow">20.5</span> m/s 以内</b>才有 <span id="sSlowX">1.8</span>×。<b>时间在倒数</b>：开局 <span id="sClock">10</span> 秒，穿一口续 <span id="sBonus">3.6</span> 秒、冲的那一下多续 <span id="sFastTime">1.6</span> 秒，最多存 <span id="sClockMax">16</span> 秒。</li>
     <li id="sMode" style="display:none"><b>按 F 在空中换形态</b>：<b>收翼</b>＝约 <span id="sVtuck">24</span> m/s，掉得快、转弯大；<b>开伞</b>＝约 <span id="sVcan">10.5</span> m/s，掉得慢、转得紧，开伞那一刻把俯冲攒的速度换成一次抬升。小口要用开伞才慢得下来。</li>
     <li><b>出井以后是滑翔，剩下的高度要自己兑</b>：穿过最后一口自动开伞，之后全是滑翔 —— <b>按 E</b>（触屏点「落地」）把剩余高度兑成积分，<b>不按就是 0 分</b>。<b>连击满 <span id="sUnlock">8</span></b> 解锁飞翼套装；名次 D→S 和历史最佳记在这台设备上。</li>
@@ -1024,10 +1024,26 @@ const DIVE={GATES:7, RING:26, SP0:130, SP1:90, GRAD:8*G2R, OFF:{2:45,4:-45}, LAS
 /* 垂直俯冲井几何（ADR 0015）：真人判定 8° 俯冲线仍读成水平滑翔 ⇒ 垂直感只能来自
    "近垂直俯冲 + 竖着堆的几何"。8 口沿一条竖线自上而下堆叠（垂直遗迹），每口落差 30m、
    横向错位 ±8m：宽口收翼冲、错位/窄口开伞慢降。井壁 6 根断柱从地面立到顶口之上。 */
-const SHAFT={GATES:8, RING:16, NARROW:{2:12,4:12,6:10}, LAST_R:9, DROP:30, TOP:260,
-  OFF:[0,0,8,8,-8,-8,0,0], CLOCK:10, CLOCK_MAX:16, BONUS:3.6, FAST_TIME:1.6,
+const SHAFT={GATES:8, RING:16, NARROW:{2:12,4:12,6:10}, LAST_R:9, DROP:36, TOP:300,
+  /* 口沿井壁一圈一圈往下绕（[x,z] 相对井心）：相邻两口横向错开 16~21m、最远一道离井心 26m。
+     原来只错 ±8m 且全在 x 上，等于"松手也差不多能撞到"，玩家按方向键没有兑现处（反馈
+     "转向范围太小"）。拉开之后每一个口都得先压方向才够得到。 */
+  OFF:[[0,0],[12,12],[26,4],[24,-14],[8,-26],[-10,-22],[-24,-6],[-14,12]],
+  CLOCK:10, CLOCK_MAX:16, BONUS:3.6, FAST_TIME:1.6,
   UNLOCK:8, S_FAST:2, S_SLOW:3, FAST_MIN:18, FAST_X:1.7, NARROW_X:1.8, NARROW_BASE:90,
-  TUCK_V:24, CAN_V:10.5, HS:10, YR_T:1.6, YR_C:2.4};
+  TUCK_V:24, CAN_V:10.5,
+  /* 前进速度按形态给：收翼 23 m/s（俯冲又掉得快又冲得远）、开伞 6.5 m/s（被刹住、把方位对正
+     再落进窄口）。这是"收伞俯冲加速到达指定方位"的兑现处 —— 快的那个形态第一次换来的是
+     "能飞到那儿"，不只是"掉得快"。
+     23 这个数是算出来的，不是拍的：穿一层要掉 DROP=36m、收翼下坠 TUCK_V=24m/s ⇒ 每层约 1.5 秒，
+     横着只能走「前进速度 × 1.5」米，而相邻两口错开 17~21m ⇒ 低于 14m/s 根本够不到下一口。
+     15 那档实测就卡在最后一口（半径最小、离口心 10m 以上）然后撞坡落地、永远出不了井；
+     23 实测 8 口全穿、最大离口心 6.5m、出井后还能滑翔落地（work/shaft-reach.mjs 五档对照）。 */
+  HS_T:23, HS_C:6.5,
+  /* 转向速率：上一版为压住"整块地在转"降到 1.0/1.5，玩家反馈转向范围反而太小。
+     "画面乱转"的根因是镜头垂直朝下（没有天和地平线当参照），那一处已经用 CAM_PITCH_MIN 封住，
+     所以这里把权限还回来一部分：收翼 80°/秒、开伞 115°/秒（开伞转得更紧 = 好做微调）。 */
+  YR_T:1.4, YR_C:2.0};
 /* 赛道的时限/口数口径抽成一个函数：竖管与闸门链共用同一条 HUD、同一条名次、同一段文案。 */
 function course(){ return st.tubeShape==='shaft'? SHAFT : (flowLike()? FLOW : (st.tubeShape==='dive'? DIVE : TUBE)); }
 /* 奖励/速度带/墙/错过判定这些口径，俯冲线与闸门链共用（同一套宽口冲/窄口对正）；
@@ -1143,18 +1159,21 @@ function buildShaft(){
   const n=SHAFT.GATES;
   st.rings=[];
   for(let i=0;i<n;i++){
-    const off=SHAFT.OFF[i]||0;
+    const o=SHAFT.OFF[i]||[0,0];
     const r=(i===n-1)? SHAFT.LAST_R : (SHAFT.NARROW[i]!==undefined? SHAFT.NARROW[i] : SHAFT.RING);
-    const g={x:cx+off, y:groundTop+SHAFT.TOP-i*SHAFT.DROP, z:cz, r:r, idx:i, got:0, flat:1,
-      narrow:(r<SHAFT.RING)?1:0, wide:(r===SHAFT.RING)?1:0, off:off};
+    const g={x:cx+o[0], y:groundTop+SHAFT.TOP-i*SHAFT.DROP, z:cz+o[1], r:r, idx:i, got:0, flat:1,
+      narrow:(r<SHAFT.RING)?1:0, wide:(r===SHAFT.RING)?1:0, off:Math.hypot(o[0],o[1])};
     g.azim=0; st.rings.push(g);
   }
-  st.start={x:st.rings[0].x, z:st.rings[0].z, y:st.rings[0].y+45, yaw:0};
+  /* 开局航向直接对着第二个口：第一个动作是"压方向"，不是"先搞清楚哪边是前"。 */
+  st.start={x:st.rings[0].x, z:st.rings[0].z, y:st.rings[0].y+45,
+    yaw:Math.atan2(st.rings[1].x-st.rings[0].x, st.rings[1].z-st.rings[0].z)};
   /* 井里清掉随机岩柱：口跟前"看不见就能撞上的墙"不是紧张，是 bug */
-  st.rocks=st.rocks.filter(r=>Math.hypot(r.x-cx,r.z-cz)>150);
+  st.rocks=st.rocks.filter(r=>Math.hypot(r.x-cx,r.z-cz)>190);
   const towers=[];
+  /* 井壁推到半径 52：口最远一道离井心 26m、口半径 16m，井壁再按 30m 立就会插进嘴里。 */
   for(let k=0;k<8;k++){
-    const a=k/8*Math.PI*2+0.35, tx=cx+Math.cos(a)*30, tz=cz+Math.sin(a)*30;
+    const a=k/8*Math.PI*2+0.35, tx=cx+Math.cos(a)*52, tz=cz+Math.sin(a)*52;
     const base=terrainH(tx,tz);
     towers.push({x:tx,z:tz,base:base,h:(st.rings[0].y+60-base),rad:6.5,v:1});
   }
@@ -1286,12 +1305,20 @@ function plungeStep(dt,t){
   if(st.modeFeature) st.tuckT += (1-st.morphA)*dt;
   const fv = SHAFT.TUCK_V + (SHAFT.CAN_V-SHAFT.TUCK_V)*st.morphA;
   const YR = SHAFT.YR_T + (SHAFT.YR_C-SHAFT.YR_T)*st.morphA;
-  st.yaw += rollCmd*YR*dt;
+  const HS = SHAFT.HS_T + (SHAFT.HS_C-SHAFT.HS_T)*st.morphA;
+  /* 符号：方位角用 atan2(x,z)，数值变大 = 从 +z 转向 +x，而画面朝向 +z 时 +x 在左边 ⇒ 变大=左转。
+     A 键是 rollCmd=-1（左），所以这里要减：原来写成 += 等于"按左往右转、按右往左转"，
+     和画面、左上角"向左压坡"的提示、AI 辅飞的修正方向全都相反（玩家反馈"操作很乱、转向范围太小"）。
+     实测（work/roll-sign.mjs）：改之前按 A 一秒机头方位角 -80°、按 D +80°。 */
+  st.yaw -= rollCmd*YR*dt;
+  /* 水平速度 = 自己朝的方向 × 形态给的前进速度。方向完全由 ◀▶/A D 定，系统只调快慢：
+     离下一个口越远给得越足（够得到），压到口正上方时收到 0（不再冲过去、直落进嘴里）。
+     收翼给 23 m/s、开伞只给 6.5 ⇒ 同一个口，收翼是"冲过去"、开伞是"刹住对正"。 */
   const tg=st.rings.find(r=>!r.got&&!r.skip);
   const hd=tg? Math.hypot(tg.x-st.pos[0], tg.z-st.pos[2]) : 0;
-  const drift=SHAFT.HS*Math.min(1,hd/24)*Math.min(1,st.plungeT/1.2);
+  const drift=HS*Math.min(1,hd/22)*Math.min(1,st.plungeT/1.0);
   const tx=Math.sin(st.yaw)*drift, tz=Math.cos(st.yaw)*drift;
-  const k=Math.min(1,dt/0.4);
+  const k=Math.min(1,dt/0.35);
   st.vel[0]+=(tx-st.vel[0])*k; st.vel[2]+=(tz-st.vel[2])*k;
   st.vel[1]+=(-fv-st.vel[1])*Math.min(1,dt/0.5);
   st.pos[0]+=st.vel[0]*dt; st.pos[1]+=st.vel[1]*dt; st.pos[2]+=st.vel[2]*dt;
@@ -1606,7 +1633,10 @@ function step(dt,t){
      磨蹭每口只净亏约 0.1s，而每一次错过少 5.5s —— 倒计时的主惩罚是"错过"，不是"不够快"。 */
   if(st.tube && st.alive && st.rings.every(r=>r.got||r.skip)) st.clockFrozen=1;   /* 赛道跑完：表不再催命 */
   if(st.tube && st.alive && !st.clockFrozen){ st.clock-=dt;
-    if(st.clock<9 && !st.clockWarn){ st.clockWarn=1; audioPing(240); toast('时间告急 · 推杆加速抢下一个口'); }
+    /* 告急提示按关卡给：井里"加速"是收翼（F 键）不是推杆，推杆在井里改不了下落速度。
+       照旧提示"推杆加速"等于叫玩家做一个没有用的动作。 */
+    if(st.clock<9 && !st.clockWarn){ st.clockWarn=1; audioPing(240);
+      toast(st.tubeShape==='shaft'? '时间告急 · 按 F 收翼俯冲抢下一个口' : '时间告急 · 推杆加速抢下一个口'); }
     /* 红区心跳：0.62s 一下、越缺时间音越高。告急不该只是一行红字。 */
     if(st.clock<10){ st.beat-=dt; if(st.beat<=0){ st.beat=0.62; audioPing(206+Math.round((10-st.clock)*9)); } }
     if(st.clock<=0){ st.timeout=1; endSession(false,'timeout'); return; } }
@@ -1971,7 +2001,7 @@ function newSession(){
   /* 开局一句话说明"要做什么"：投放版在开场文案之后 1.2 秒出现（遮罩期间 st.alive=false，不会提前露出） */
   setTimeout(()=>{ if(!st.alive) return; let msg;
     if(!st.tube) msg='跟着青线和青色环飞 · 穿环得分 · 落地前'+(COARSE?'点「落地」':'按 E')+'兑现高度';
-    else if(st.tubeShape==='shaft') msg='俯冲井 · 垂直往下穿 '+SHAFT.GATES+' 口 · ◀▶/A D 转向 · 收翼快降 · 开伞慢降好对齐';
+    else if(st.tubeShape==='shaft') msg='俯冲井 · 往下穿 '+SHAFT.GATES+' 口 · ◀▶/A D 把方向压到口上 · 收翼俯冲冲得远 · 开伞刹住对正';
     else if(st.tubeShape==='dive') msg='俯冲线 · 沿 '+Math.round(DIVE.GRAD/G2R)+'° 下降直线穿 '+DIVE.GATES+' 口 · 错位口要开伞纠偏 · 开局 '+DIVE.CLOCK+'s · '+(st.modeFeature? '收翼俯冲攒速 · 开伞纠偏对正窄口 · 按 F 换形态':'推杆俯冲 · 拉杆对正');
     else if(flowLike()) msg='闸门链 · 横穿 '+FLOW.GATES+' 道闸门 · 开局 '+FLOW.CLOCK+'s · 穿一道续 '+FLOW.BONUS+'s · '+(st.modeFeature? '宽口收翼冲 ×'+FLOW.FAST_X+' · 窄口开伞对正 ×'+FLOW.NARROW_X+' · 按 F 换形态':'宽口推杆冲 · 窄口拉杆对正');
     else msg='竖管赛道 · 沿螺旋往下穿 '+course().GATES+' 口 · 开局 '+course().CLOCK+'s · 穿一口续 '+course().BONUS+'s · 连击有倍率 · '+(st.modeFeature? '收翼抢时间 · F 开伞对正窄口':'窄口拉杆减速');
@@ -2194,6 +2224,7 @@ let cam=[0,0,0], last=performance.now(), fps=60, hudT=0, sinkSm=0, mv=null, aglB
 /* 第三人称镜头的方向单独存一份、慢半拍跟机身（参考录屏里转向是"伞在画面里偏转、镜头追上去"，
    不是一按键整个世界转）。只慢镜头，机身姿态与判定仍走 st.yaw/st.pitch。 */
 let camYaw=0, camPitch=0, camInit=0;
+const CAM_PITCH_MIN=-0.56;   /* 第三人称镜头最陡只看这么低（约 -32°），给画面上沿留出天空当参照 */
 let fpA={yaw:0,pitch:0,roll:0};   /* 第一人称相机的低通姿态 */
 let SIMFAST=false;   /* 验证脚本用：跳过渲染与 HUD，物理由脚本按固定步长推进 */
 function frame(now){
@@ -2274,13 +2305,18 @@ function frame(now){
     if(!camInit){ camYaw=st.yaw; camPitch=st.pitch; camInit=1; }
     let dyw=st.yaw-camYaw; while(dyw>Math.PI)dyw-=2*Math.PI; while(dyw<-Math.PI)dyw+=2*Math.PI;
     const kc=Math.min(1,dt*3.0);
-    camYaw+=dyw*kc; camPitch+=(st.pitch-camPitch)*kc;
+    camYaw+=dyw*kc;
+    /* 镜头不看那么陡：机身俯冲时能到 -78°（几乎垂直朝下），镜头照抄就成了"一块绿色盘子在转"——
+       没有地平线、没有天空，转多少度都读不出来。参考录屏里天空始终占着画面上半，
+       所以镜头的俯角封在 CAM_PITCH_MIN（约 -32°）：机身照样陡着往下扎、伞还在画面中间，
+       但画面上沿留出一条天空/地平线当参照。放到 -1.0 rad（约 -57°）会更保守，0 就是改之前的样子。 */
+    camPitch += (Math.max(st.pitch, CAM_PITCH_MIN) - camPitch)*kc;
     const mc=modelMatrix(0,0,0,1,1,1,camYaw,camPitch,0);
     const cf=[mc[8],mc[9],mc[10]], cu=[mc[4],mc[5],mc[6]];
     const back=9.5 - 1.4*diveK + (st.modeFeature? 2.6*st.morphA - 1.2*(1-st.morphA) : 0);
     const upk =2.45 + 0.9*diveK + (st.modeFeature? 1.6*st.morphA : 0);
     const want=[st.pos[0]-cf[0]*back+cu[0]*upk, st.pos[1]-cf[1]*back+cu[1]*(upk+lift*1.6), st.pos[2]-cf[2]*back+cu[2]*upk];
-    const k=Math.min(1,dt*6.5);
+    const k=Math.min(1,dt*9.0);
     cam[0]+= (want[0]-cam[0])*k; cam[1]+=(want[1]-cam[1])*k; cam[2]+=(want[2]-cam[2])*k;
     const ground=terrainH(cam[0],cam[2])+2; if(cam[1]<ground) cam[1]=ground;
     pushOutRocks(cam);
@@ -2290,7 +2326,9 @@ function frame(now){
        现在约 7.5Hz、幅度 0.035m，读起来是低频 rumble 而不是震；要彻底关掉把 0.035 改 0。 */
     const shk=diveK*0.035+Math.max(0,st.air-24)*0.002;
     if(shk>0.002){ cam[0]+=Math.sin(t*7.5)*shk; cam[1]+=Math.sin(t*6.3+1.7)*shk*0.6; cam[2]+=Math.sin(t*8.2+3.1)*shk; }
-    look=[st.pos[0]+cf[0]*9, st.pos[1]+cf[1]*9+cu[1]*(0.35+lift*2.2) - 6.0*diveK, st.pos[2]+cf[2]*9];
+    /* 原来这里再往下压 6 米，等于把上面封住的俯角又掰回垂直朝下（合起来约 -55°）；
+       现在只留一点点头，让封住的 -32° 真的是镜头的俯角。 */
+    look=[st.pos[0]+cf[0]*9, st.pos[1]+cf[1]*9+cu[1]*(0.35+lift*2.2) - 1.5*diveK, st.pos[2]+cf[2]*9];
     viewUp=[0,1,0]; fov=(60+Math.min(27, st.air*1.15) + 9*diveK + (st.modeFeature? 7*(1-st.morphA)-3*st.morphA : 0))*G2R;
   }
   const aspect=canvas.width/canvas.height;
@@ -2802,7 +2840,7 @@ function startPlay(){ gated=false; document.getElementById('intro').style.displa
   newSession(); const touch=matchMedia('(pointer:coarse)').matches;
   { let msg;
     if(!st.tube) msg=(touch?'底部按钮 · 拖拽屏幕':'穿青色环得分 · W 拉杆 · A/D 转向 · E 着陆模式');
-    else if(st.tubeShape==='shaft') msg=(touch?'◀▶ 转向对准洞口 · 宽口收翼冲 · 错位/窄口开伞慢降':'A/D 转向对准洞口 · 宽口收翼冲 · 错位/窄口开伞慢降');
+    else if(st.tubeShape==='shaft') msg=(touch?'◀▶ 压方向对准洞口 · 宽口收翼冲过去 · 错位/窄口开伞刹住对正':'A/D 压方向对准洞口 · 宽口收翼冲过去 · 错位/窄口开伞刹住对正');
     else if(st.tubeShape==='dive') msg=(st.modeFeature
       ? (touch?'收翼俯冲攒速 · 错位口按「开伞」纠偏':'收翼俯冲攒速 · 错位口开伞纠偏 ×'+FLOW.NARROW_X+' · 按 F 换形态')
       : (touch?'▼ 推杆俯冲 · ▲ 拉杆对正':'推杆俯冲 · 拉杆对正 · 穿一口续 '+DIVE.BONUS+'s'));
@@ -2824,15 +2862,18 @@ function introCopy(){ const tube=!!st.tube, flow=flowLike(), dive=st.tubeShape==
        "横穿的闸门线 / 缓降的线"，和标题的"垂直往下"自相矛盾（口数、偏移、收窄、时限也不同）。 */
     const topH=Math.round((st.rings[0].y-terrainH(st.rings[0].x,st.rings[0].z))/5)*5;
     document.getElementById('introTitle').textContent='俯冲井挑战';
-    document.getElementById('introSub').textContent='从约 '+topH+' 米垂直往下 · 穿 '+SHAFT.GATES+' 口竖着堆的遗迹 · 开局 '+SHAFT.CLOCK+' 秒、穿一口续 '+SHAFT.BONUS+
-      ' 秒 · 出井自动开伞、滑翔落地兑现 · 一局约 60–90 秒';
-    const on=Object.keys(SHAFT.OFF).map(Number).filter(i=>SHAFT.OFF[i]!==0).sort((x,y)=>x-y);
+    document.getElementById('introSub').textContent='从约 '+topH+' 米往下 · 穿 '+SHAFT.GATES+' 口沿井壁绕下来的遗迹 · 开局 '+SHAFT.CLOCK+' 秒、穿一口续 '+SHAFT.BONUS+
+      ' 秒 · 收翼俯冲冲得远、开伞刹住对正 · 出井自动开伞、滑翔落地兑现 · 一局约 60–90 秒';
     const nk=Object.keys(SHAFT.NARROW).map(Number).sort((x,y)=>x-y);
+    /* 横向错位现在是二维的（一圈一圈往下绕），所以这里直接从排好的口算：
+       相邻两口平均错开多少米、最远一道离井心多少米。 */
+    let sum=0; for(let i=1;i<st.rings.length;i++) sum+=Math.hypot(st.rings[i].x-st.rings[i-1].x, st.rings[i].z-st.rings[i-1].z);
+    const far=Math.max(...st.rings.map(r=>Math.hypot(r.x-st.rings[0].x, r.z-st.rings[0].z)));
     set('sTop',topH); set('sGates',SHAFT.GATES); set('sDrop',SHAFT.DROP);
     set('sRing',SHAFT.RING*2); set('sLast',SHAFT.LAST_R*2);
     set('sNarrowIdx',nk.map(i=>i+1).join('、'));
     set('sNarrow',nk.map(i=>SHAFT.NARROW[i]*2).join(' → ')+'m');
-    set('sOff',on.map(i=>i+1).join('、')); set('sOffM',Math.abs(SHAFT.OFF[on[0]]));
+    set('sOff',Math.round(far)); set('sOffM',Math.round(sum/(st.rings.length-1)));
     set('sFastMin',SHAFT.FAST_MIN); set('sFastX',SHAFT.FAST_X);
     set('sSlow',MODE.SLOW_MAX); set('sSlowX',SHAFT.NARROW_X);
     set('sClock',SHAFT.CLOCK); set('sBonus',SHAFT.BONUS); set('sFastTime',SHAFT.FAST_TIME);
