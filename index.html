@@ -268,9 +268,10 @@ const VARS = {
     {code:'M1', tube:1, mode:1, note:'收翼俯冲攒速度 ⇄ 开伞对正换高度 · F 键切换 · 窄口慢速穿过才有额外加分（处理）'},
     {code:'M2', flow:1, mode:0, note:'横向闸门链 · 单一形态（对照 · 与 M3 同一条几何与时限）'},
     {code:'M3', flow:1, mode:1, note:'横向闸门链 · 宽口收翼冲 ×1.7 ⇄ 窄口开伞对正 ×1.8（处理）'} ] },
-  flow:    { label:'赛道几何（竖管 ⇄ 横向闸门链）', levels:[
+  flow:    { label:'赛道几何（竖管 ⇄ 横向闸门链 ⇄ 俯冲线）', levels:[
     {code:'F0', tube:1, mode:1, note:'竖管赛道（对照几何 = M1 同款，形态开）'},
-    {code:'F1', flow:1, mode:1, note:'横向闸门链 · 长段宽口 + 短段窄口（处理几何 · 形态开）'} ] },
+    {code:'F1', flow:1, mode:1, note:'横向闸门链 · 长段宽口 + 短段窄口（归因臂 · 形态开）'},
+    {code:'F2', dive:1, mode:1, note:'垂直俯冲线 · 8° 下降直线穿 7 口 · 错位口开伞纠偏（投放默认 · ADR 0014）'} ] },
   terrain: { label:'地面视流', levels:[
     {code:'R0', amp:16, ridge:4,  note:'平原（弱视流）'},
     {code:'R1', amp:250, ridge:210, note:'山地（强视流）'} ] },
@@ -294,7 +295,10 @@ let levelFilter=LVLIDX>=0?LVLIDX:null;    // null = 盲测随机分组（玩家�
    上一轮把形态藏在 ?var=mode 后面再加盲测抽签 ⇒ 真人打开投放版连 F 键都看不见
    （"试玩并没有什么改变"就是这个 delivery bug）。玩性迭代阶段先保证人人玩得到；
    归因轮次必须显式带 ?var=flow&level=F0 或 ?var=mode&level=M2，不能靠默认值。 */
-if(activeVar==='flow' && LVLIDX<0) levelFilter=1;
+/* ADR 0014：投放默认换成俯冲线 F2。真人试玩判定（2026-12-08）：闸门链与竖管都收敛在
+   滑翔角附近 ⇒ 玩起来仍是水平滑翔，与参考片的垂直俯冲是两种玩法；垂直感要写进几何。
+   F0/F1 保留为归因臂：归因轮必须显式带 ?var=flow&level=F0 / F1，不能靠默认值。 */
+if(activeVar==='flow' && LVLIDX<0) levelFilter=2;
 const DEBUG=PARAMS.get('debug')==='1';
 const CAMQ2=PARAMS.get('view')||PARAMS.get('cam');
 if(CAMQ2==='tp'||CAMQ2==='fp'||CAMQ2==='wing') CAMOVERRIDE=CAMQ2;   /* 强制视角，不参与随机分组 */
@@ -737,9 +741,9 @@ function applyLevel(lv){
   /* st.tube 的语义是"赛道模式"（倒计时/连击/名次/速度带/风线的总开关），不是"竖管"。
      闸门链也是赛道：第一版只写 lv.flow 不写 lv.tube => flow 档跑成了自由飞行，
      时钟/连击/速度带/风线全部没生效，所以横向版本读起来"没有压力"（work/intro-flow-check.mjs）。 */
-  st.tube = (lv.tube || lv.flow) ? 1 : 0;
-  st.tubeShape = lv.tube? 'spiral' : (lv.flow? 'flow' : '');
-  if(lv.tube) buildTube(); else if(lv.flow) buildFlow();
+  st.tube = (lv.tube || lv.flow || lv.dive) ? 1 : 0;
+  st.tubeShape = lv.tube? 'spiral' : (lv.flow? 'flow' : (lv.dive? 'dive' : ''));
+  if(lv.tube) buildTube(); else if(lv.flow) buildFlow(); else if(lv.dive) buildDive();
   /* 形态档开关。开局一律收翼：从塔顶跳下，玩家第一件要做的事是抢速度，不是张开。 */
   st.modeFeature = lv.mode ?? 0;
   st.morph = 0; st.morphA = 0; st.opens = 0; st.tuckT = 0; st.narrowHits = 0; st.slowHits = 0;
@@ -986,8 +990,21 @@ const FLOW={GATES:10, LEG_LONG:150, LEG_SHORT:110, AMP:[36,46,38,48,40], GRAD:5.
   RING:30, NARROW:{1:12,3:12,5:11,7:12,9:13}, CLOCK:15, CLOCK_MAX:22, BONUS:5.4,
   FAST_TIME:2.6, UNLOCK:8, S_FAST:2, S_SLOW:3,
   WALL_R:54, FAST_MIN:22, FAST_X:1.7, NARROW_X:1.8, NARROW_BASE:90};
+/* 俯冲线（spec 0004 §6.2 / ADR 0014）：参考片就是直线俯冲 —— 从某一高度沿一条下降直线
+   把口串成一列，垂直感来自几何本身，而不是靠玩家自己俯冲去争取。
+   三个数都是包络反解的第一版（未实测前不投放归因轮）：
+   8° 下降线要求沉降角压在 8°：开伞压杆到底只有 6.7°（飞不住这条线，只能纠偏），
+   收翼压杆 7.9° 才飞得住 ⇒ 直线段奖励收翼；45m 错位口要改 ~24° 机头偏角：
+   收翼要 29° 坡度（实测高坡度过转/擦壁 100%）、开伞只要 14° ⇒ 错位口奖励开伞。
+   ⇒ 取舍被几何锁住："收翼赶路、开伞纠偏"，而不是被文案要求。 */
+const DIVE={GATES:7, RING:26, SP0:130, SP1:90, GRAD:8*G2R, OFF:{2:45,4:-45}, LAST_R:14,
+  CLOCK:12, CLOCK_MAX:20, BONUS:4.0, FAST_TIME:2.0, UNLOCK:8, S_FAST:2, S_SLOW:3,
+  WALL_R:54, FAST_MIN:22, FAST_X:1.7, NARROW_X:1.8, NARROW_BASE:90};
 /* 赛道的时限/口数口径抽成一个函数：竖管与闸门链共用同一条 HUD、同一条名次、同一段文案。 */
-function course(){ return st.tubeShape==='flow'? FLOW : TUBE; }
+function course(){ return flowLike()? FLOW : (st.tubeShape==='dive'? DIVE : TUBE); }
+/* 奖励/速度带/墙/错过判定这些口径，俯冲线与闸门链共用（同一套宽口冲/窄口对正）；
+   竖管保持上一轮口径不动，历史读数仍然可比。 */
+function flowLike(){ return st.tubeShape==='flow' || st.tubeShape==='dive'; }
 function buildFlow(){
   const dir=-0.55+prand(1201)*1.1;                 /* 走廊主轴：固定种子，同一台设备同一条线 */
   const fx=Math.sin(dir), fz=Math.cos(dir), lx=Math.cos(dir), lz=-Math.sin(dir);
@@ -1022,6 +1039,53 @@ function buildFlow(){
   st.start={x:sx, z:sz, y:Math.max(st.rings[0].y+16, terrainH(sx,sz)+62), yaw:dir0};
   /* 走廊里的岩柱一律清掉：随机撒的柱子有几座会落在口跟前，那不是"紧张"，是"看不见就能撞上的墙"。
      口两侧各留两根门柱（在洞外 r+18 与 r+34），它们才是可以擦碰的建筑。 */
+  st.rocks=st.rocks.filter(r=>{
+    for(const p of st.rings) if(Math.hypot(r.x-p.x, r.z-p.z) < r.rad+112) return false;
+    return true; });
+  const towers=[];
+  for(const g of st.rings){
+    const nx=Math.sin(g.azim), nz=Math.cos(g.azim);
+    for(const s of [-1,1]){
+      const tx=g.x-nz*s*(g.r+18), tz=g.z+nx*s*(g.r+18);
+      const base=terrainH(tx,tz);
+      towers.push({x:tx,z:tz,base:base,h:(g.y-base)+34,rad:8.5,yaw:g.azim,v:1});
+      const tx2=g.x-nz*s*(g.r+40), tz2=g.z+nx*s*(g.r+40);
+      const b2=terrainH(tx2,tz2);
+      towers.push({x:tx2,z:tz2,base:b2,h:(g.y-b2)+30,rad:7.5,yaw:g.azim,v:2});
+    }
+  }
+  st.rocks=st.rocks.concat(towers);
+  st.routeEnd=null; st.routeNodes=null;
+}
+/* 俯冲线几何（spec 0004 §6.2）：一条 8° 下降直线串 7 口，间距 130→90m，
+   每口落差 = 间距·tan8° ≈ 15m ⇒ 七口吃掉约 105m；起点 210m、末口离地约 100m 接落地兑现。
+   第 3/5 口横向错位 45m（纠偏口），末口 14m 半径窄口。口两侧门柱与闸门链同款（看得见的洞就是判的洞）。 */
+function buildDive(){
+  const dir=-0.35+prand(1202)*0.7;                 /* 俯冲线主轴：固定种子，同一台设备同一条线 */
+  const fx=Math.sin(dir), fz=Math.cos(dir), lx=Math.cos(dir), lz=-Math.sin(dir);
+  st.tubeCenter=null;                              /* 开阔地俯冲线：没有兜底圆柱，参照物是门柱与地形 */
+  const n=DIVE.GATES, sp=[];
+  for(let i=0;i<n-1;i++) sp.push(DIVE.SP0+(DIVE.SP1-DIVE.SP0)*(i/(n-2)));
+  const cum=[0]; for(let i=0;i<n-1;i++) cum.push(cum[i]+sp[i]);
+  let groundTop=0;
+  for(let s=0;s<=40;s++){ const q=s/40*cum[n-1];
+    groundTop=Math.max(groundTop, terrainH(fx*q, fz*q)); }
+  const top=groundTop+210;
+  const tg=Math.tan(DIVE.GRAD);
+  st.rings=[]; let prev=null;
+  for(let i=0;i<n;i++){
+    const off=DIVE.OFF[i]||0;
+    const x=fx*cum[i]+lx*off, z=fz*cum[i]+lz*off;
+    const y=Math.max(top-cum[i]*tg, terrainH(x,z)+50);
+    const r=(i===n-1)? DIVE.LAST_R : DIVE.RING;
+    const g={x,y,z,r,idx:i,got:0,narrow:(r<DIVE.RING)?1:0,wide:(r===DIVE.RING)?1:0,off};
+    g.azim = i===0? dir : Math.atan2(g.x-prev.x, g.z-prev.z);
+    st.rings.push(g); prev=g;
+  }
+  const dir0=st.rings[0].azim;
+  const sx=st.rings[0].x-Math.sin(dir0)*120, sz=st.rings[0].z-Math.cos(dir0)*120;
+  st.start={x:sx, z:sz, y:Math.max(st.rings[0].y+20, terrainH(sx,sz)+62), yaw:dir0};
+  /* 走廊里的随机岩柱一律清掉：口跟前"看不见就能撞上的墙"不是紧张，是 bug */
   st.rocks=st.rocks.filter(r=>{
     for(const p of st.rings) if(Math.hypot(r.x-p.x, r.z-p.z) < r.rad+112) return false;
     return true; });
@@ -1360,7 +1424,7 @@ function step(dt,t){
          竖管（spiral）保持上一轮的口径不动：窄口 ≤20.5 才 ×1.8、其余一律 1.5，
          这样 M0 的历史读数（work/course-check3.json）仍然可比。 */
       let nx = r.narrow? TUBE.NARROW_X : 1, slowHit = 0, fastHit = 0, base = 50;
-      if(st.tubeShape==='flow'){
+      if(flowLike()){
         base = r.narrow? FLOW.NARROW_BASE : 50;
         if(r.wide){ fastHit = air>=FLOW.FAST_MIN? 1:0; nx = fastHit? FLOW.FAST_X : 1;
           if(fastHit) st.fastHits++; }
@@ -1374,11 +1438,11 @@ function step(dt,t){
       const pts=Math.round(base*(1+air/22)*mult*nx); st.score+=pts;
       if(st.tube){
         /* 闸门链的续时与计分同一条逻辑：只有"敢冲"才多续命。竖管（spiral）一律 BONUS，不动。 */
-        const give = (st.tubeShape==='flow' && fastHit)? FLOW.BONUS + FLOW.FAST_TIME : course().BONUS;
+        const give = (flowLike() && fastHit)? FLOW.BONUS + FLOW.FAST_TIME : course().BONUS;
         st.clock=Math.min(course().CLOCK_MAX, st.clock+give); st.clockWarn=0;
-        const tag = slowHit? ' · 慢速对正 ×'+(st.tubeShape==='flow'? FLOW.NARROW_X : MODE.SLOW_X).toFixed(1)
-          : fastHit? ' · 冲刺 ×'+FLOW.FAST_X.toFixed(1)+(st.tubeShape==='flow'? ' · 多续 '+FLOW.FAST_TIME+'s' : '')
-          : (st.tubeShape==='flow'
+        const tag = slowHit? ' · 慢速对正 ×'+(flowLike()? FLOW.NARROW_X : MODE.SLOW_X).toFixed(1)
+          : fastHit? ' · 冲刺 ×'+FLOW.FAST_X.toFixed(1)+(flowLike()? ' · 多续 '+FLOW.FAST_TIME+'s' : '')
+          : (flowLike()
               ? (r.wide? ' · 太慢 · 收翼冲过去才有 ×'+FLOW.FAST_X.toFixed(1)
                        : ' · 太快 · 开伞对正才有 ×'+FLOW.NARROW_X.toFixed(1))
               : (r.narrow&&st.modeFeature? ' · 太快 · 开伞慢一点才有加分' : ''));
@@ -1401,7 +1465,7 @@ function step(dt,t){
   /* 闸门链的错过判定：没有管心可用，改成"沿盘面法线已经越过这道口 r+30m 还没穿中"。
      必须先当过目标（tgtFor）才允许判错过，否则出生点相对后面几口的平面可能已经站在穿过那一侧，
      开局就会误报错过（work/tube-diag2.mjs 是同一类 bug 的竖管版本）。 */
-  if(st.tubeShape==='flow'){
+  if(flowLike()){
     for(const r of st.rings){
       if(r.got || r.skip || r.tgtFor===undefined) continue;
       const nx=Math.sin(r.azim), nz=Math.cos(r.azim);
@@ -1784,12 +1848,16 @@ function newSession(){
   targetRing=null;
   /* 开局一句话说明"要做什么"：投放版在开场文案之后 1.2 秒出现（遮罩期间 st.alive=false，不会提前露出） */
   setTimeout(()=>{ if(st.alive) toast(st.tube
-    ? (st.tubeShape==='flow'
+    ? (st.tubeShape==='dive'
+        ? '俯冲线 · 沿 '+Math.round(DIVE.GRAD/G2R)+'° 下降直线穿 '+DIVE.GATES+' 口 · 错位口要开伞纠偏 · 开局 '+DIVE.CLOCK+'s · '+
+          (st.modeFeature? '收翼俯冲攒速 · 开伞纠偏对正窄口 · 按 F 换形态'
+                         : '推杆俯冲 · 拉杆对正')
+        : (flowLike()
         ? '闸门链 · 横穿 '+FLOW.GATES+' 道闸门 · 开局 '+FLOW.CLOCK+'s · 穿一道续 '+FLOW.BONUS+'s · '+
           (st.modeFeature? '宽口收翼冲 ×'+FLOW.FAST_X+' · 窄口开伞对正 ×'+FLOW.NARROW_X+' · 按 F 换形态'
                          : '宽口推杆冲 · 窄口拉杆对正')
         : '竖管赛道 · 沿螺旋往下穿 '+course().GATES+' 口 · 开局 '+course().CLOCK+'s · 穿一口续 '+course().BONUS+'s · 连击有倍率 · '+
-          (st.modeFeature? '收翼抢时间 · F 开伞对正窄口' : '窄口拉杆减速'))
+          (st.modeFeature? '收翼抢时间 · F 开伞对正窄口' : '窄口拉杆减速')))
     : '跟着青线和青色环飞 · 穿环得分 · 落地前'+(COARSE?'点「落地」':'按 E')+'兑现高度'); },1200);
   st.t0=performance.now(); st.startedAt=Date.now();
   fpA.yaw=st.yaw; fpA.pitch=st.pitch; fpA.roll=st.roll;
@@ -1811,10 +1879,11 @@ function rankOf(){
      所以 S 奖励的是"敢快而且没断"，不是"运气好没擦墙"。
      闸门链另一条：余量在那条线上不该是 S 的条件（全程收翼会把表攒满），
      它要奖励的是"两条加成带都踩到"——冲宽口 ≥2 次 + 慢速对正窄口 ≥3 次。 */
-  if(st.tubeShape==='flow'){
-    if(h>=FLOW.GATES && sm>=FLOW.GATES && st.fastHits>=FLOW.S_FAST && st.slowHits>=FLOW.S_SLOW) return 'S';
-    if(h>=FLOW.GATES) return 'A';
-    return h>=8? 'B' : (h>=5? 'C' : 'D');
+  if(flowLike()){
+    const G=course().GATES;
+    if(h>=G && sm>=G && st.fastHits>=course().S_FAST && st.slowHits>=course().S_SLOW) return 'S';
+    if(h>=G) return 'A';
+    return h>=G-2? 'B' : (h>=G-5? 'C' : 'D');
   }
   if(h>=course().GATES && sm>=course().GATES && st.clock>=15) return 'S';
   if(h>=course().GATES) return 'A';
@@ -1852,7 +1921,7 @@ function endSession(gentle, reason){
   current.clockLeft=st.tube? Math.max(0,+st.clock.toFixed(1)) : null;
   current.gatesTotal=st.tube? course().GATES : st.rings.length;
   current.liftMax=st.modeFeature? +(st.liftMax||0).toFixed(1) : null;
-  current.fastHits=st.tubeShape==='flow'? st.fastHits : null;
+  current.fastHits=flowLike()? st.fastHits : null;
   /* 形态的行为侧读数：开过几次伞、有多少秒是收翼着的、窄口里慢速穿了几次。
      没有这三个数，下一轮就只能拿"重开率"猜形态有没有被用起来。 */
   current.opens=st.modeFeature? st.opens : 0;
@@ -2182,7 +2251,7 @@ function frame(now){
   }
   /* 闸门链的"墙"：每张半透明墙盘开一个洞，洞 = 判定半径；外加一圈石套把洞的大小读出来。
      竖管靠塔列围成管，横向赛道靠一张张闸门 —— 看到的洞就是判的洞（ADR 0009 的规矩在这里同样成立）。 */
-  if(st.tubeShape==='flow'){
+  if(flowLike()){
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     for(const r of st.rings){
       if(r.got) continue;
@@ -2480,9 +2549,9 @@ function frame(now){
       if(show){ const nd=document.getElementById('spdNeedle');
         if(nd) nd.style.left=(Math.max(0,Math.min(1,(st.air-10)/20))*100).toFixed(1)+'%';
         const inSlow=st.air<=MODE.SLOW_MAX;
-        const inFast=st.tubeShape==='flow'? st.air>=FLOW.FAST_MIN : !inSlow;
+        const inFast=flowLike()? st.air>=FLOW.FAST_MIN : !inSlow;
         const hb=document.getElementById('hBand');
-        hb.textContent = st.tubeShape==='flow'
+        hb.textContent = flowLike()
           ? (inSlow? '慢速带 · 窄口 ×'+FLOW.NARROW_X : (inFast? '冲刺带 · 宽口 ×'+FLOW.FAST_X : '中间带 · 没有加成'))
           : (inSlow? '慢速带 · 窄口 ×'+MODE.SLOW_X : '抢时间带 · 续时靠穿口');
         hb.style.color = inSlow? '#9fd8e8' : (inFast? '#ffc98a' : '#c9d4c8'); } }
@@ -2585,17 +2654,21 @@ function frame(now){
 function startPlay(){ gated=false; document.getElementById('intro').style.display='none';
   newSession(); const touch=matchMedia('(pointer:coarse)').matches;
   toast(st.tube
-    ? (st.tubeShape==='flow'
+    ? (st.tubeShape==='dive'
+        ? (st.modeFeature
+            ? (touch?'收翼俯冲攒速 · 错位口按「开伞」纠偏':'收翼俯冲攒速 · 错位口开伞纠偏 ×'+FLOW.NARROW_X+' · 按 F 换形态')
+            : (touch?'▼ 推杆俯冲 · ▲ 拉杆对正':'推杆俯冲 · 拉杆对正 · 穿一口续 '+DIVE.BONUS+'s'))
+        : (flowLike()
         ? (st.modeFeature
             ? (touch?'宽口按「收翼」冲 · 窄口按「开伞」对正':'宽口收翼冲 ×'+FLOW.FAST_X+' · 窄口开伞对正 ×'+FLOW.NARROW_X+' · 按 F 换形态')
             : (touch?'▼ 推杆冲宽口 · ▲ 拉杆对正窄口':'推杆冲宽口 · 拉杆对正窄口 · 穿一道续 '+FLOW.BONUS+'s'))
         : (st.modeFeature
             ? (touch?'▼ 收翼抢时间 · 按「开伞」对正窄口':'S 收翼抢时间 · F 开伞对正 · 穿洞续 '+TUBE.BONUS+'s')
-            : (touch?'▼ 推杆抢时间 · ▲ 拉杆对正窄口':'S 推杆抢时间 · W 拉杆对正窄口 · 穿洞续 '+TUBE.BONUS+'s')))
+            : (touch?'▼ 推杆抢时间 · ▲ 拉杆对正窄口':'S 推杆抢时间 · W 拉杆对正窄口 · 穿洞续 '+TUBE.BONUS+'s'))))
     : (touch?'底部按钮 · 拖拽屏幕':'穿青色环得分 · W 拉杆 · A/D 转向 · E 着陆模式')); }
 const btnStart=document.getElementById('btnStart');
 if(btnStart) btnStart.onclick=startPlay;
-function introCopy(){ const tube=!!st.tube, flow=st.tubeShape==='flow';
+function introCopy(){ const tube=!!st.tube, flow=flowLike(), dive=st.tubeShape==='dive';
   const set=(id,v)=>{ const e=document.getElementById(id); if(e) e.textContent=v; };
   for(const id of ['introTube','introFlow','introFree']) document.getElementById(id).style.display='none';
   if(flow){
@@ -2614,6 +2687,21 @@ function introCopy(){ const tube=!!st.tube, flow=st.tubeShape==='flow';
     set('fVtuck',MODE.V_TUCK); set('fVcan',MODE.V_CAN);
     const fm=document.getElementById('fMode');
     if(fm) fm.style.display = st.modeFeature? 'block':'none';
+    document.getElementById('introFlow').style.display='block';
+  } else if(dive){
+    document.getElementById('introTitle').textContent='俯冲线挑战';
+    document.getElementById('introSub').textContent='沿 '+Math.round(DIVE.GRAD/G2R)+'° 下降直线穿 '+DIVE.GATES+' 口 · 开局 '+DIVE.CLOCK+
+      ' 秒、穿一口续 '+DIVE.BONUS+' 秒 · 错位口要开伞纠偏 · 一局约 60–90 秒（跑完或超时结束）';
+    set('fGates',DIVE.GATES); set('fGates2',DIVE.GATES);
+    set('fGrad',Math.round(DIVE.GRAD/G2R)); set('fLong',DIVE.SP0); set('fShort',DIVE.SP1);
+    set('fRing',DIVE.RING*2); set('fNarrow',(DIVE.LAST_R*2)+'–'+(DIVE.RING*2));
+    set('fFastMin',DIVE.FAST_MIN); set('fFastX',DIVE.FAST_X);
+    set('fSlow',MODE.SLOW_MAX); set('fSlowX',DIVE.NARROW_X);
+    set('fClock',DIVE.CLOCK); set('fBonus',DIVE.BONUS); set('fFastTime',DIVE.FAST_TIME);
+    set('fUnlock',DIVE.UNLOCK);
+    set('fVtuck',MODE.V_TUCK); set('fVcan',MODE.V_CAN);
+    const fm2=document.getElementById('fMode');
+    if(fm2) fm2.style.display = st.modeFeature? 'block':'none';
     document.getElementById('introFlow').style.display='block';
   } else if(tube){
     document.getElementById('introTitle').textContent = '竖管挑战';
@@ -2640,6 +2728,13 @@ if(btnStart){ gated=true; st.alive=false; document.getElementById('intro').style
 requestAnimationFrame(frame);
 window.__gliderLab={ sessions:()=>sessions, st, VARS, newSession, endSession, wilsonInterval, levelStats, verdictOf, params:PARAMS };
 window.__gliderPlay={ start:startPlay, sessions:()=>sessions, st, isGated:()=>gated, pid:()=>PID, survey:SURVEY };
+/* 验证钩子：与 glider-lab 的 sim 同口径（fast/step/setCmd/setMorph/pickTargetRing），
+   让 mode-check 那套脚本飞行员能直接量投放版；不参与渲染与判定。 */
+window.__gliderPlay.sim={ fast(v){ SIMFAST=!!v; }, step(dt,t){ step(dt,t); },
+  setCmd(p,r){ pitchCmd=p; rollCmd=r; },
+  setMorph(v){ if(!st.modeFeature||st.morph===v) return; st.morph=v; st.morphA=v;
+    if(v){ st.liftBase=st.pos[1]; st.liftMax=0; } else st.liftBase=null; },
+  pickTargetRing(){ return pickTargetRing(); } };
 window.__gliderLab.audio=()=>({ state:AC?AC.state:'none', muted, gain:humGain?humGain.gain.value:0 });
 
 </script>
