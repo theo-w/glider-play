@@ -114,6 +114,8 @@ button.warn{background:var(--amber);border-color:#ffb077;color:#2a1206}
 #touch button{width:56px;height:56px;font-size:15px;touch-action:none}
 #touch button.on{color:#e0752f;border-color:#e0752f}
 canvas#gl{touch-action:none}
+#btnHelp{position:fixed;top:12px;left:12px;z-index:8;width:34px;height:34px;border-radius:50%;font-size:16px;background:rgba(6,12,15,.78);color:#f4efe6;border:1px solid rgba(244,239,230,.22);cursor:pointer}
+#helpModal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,12,15,.86);pointer-events:auto;z-index:12}
 #panelToggle{display:none;margin-left:8px;font-size:10.5px;padding:3px 7px}
 @media (max-width:880px){
   #hud{top:10px;left:10px;font-size:11.5px;padding:7px 9px;min-width:150px}
@@ -208,11 +210,14 @@ canvas#gl{touch-action:none}
     <li><b>连击满 <span id="fUnlock">8</span> 解锁飞翼套装</b>（翼面与航迹换色），跑完 <span id="fGates2">10</span> 道按 <b>E</b> 把剩余高度兑成积分；名次 D→S 和历史最佳记在这台设备上。</li>
   </ol></div>
   <button class="go" id="btnStart">开始飞翔</button>
-  <div class="meta">屏幕中心的圆点 = 你去的方向 · 青线连到下一个环 · 淡青管道 = 进近方向 · 淡青点 = 压坡后 2 秒的位置 · 穿窄缝有加分 · 擦环会告诉你偏出几米<br>键盘 W/S 俯仰 · A/D 滚转 · <b>空格 改平归零</b> · E 着陆模式（自动改平 · 仍可转向）· <b>F 开伞/收翼（形态档才有）</b> · R 重来 · 触屏用底部按钮或拖拽 · 「倾」键开陀螺仪转向</div>
+  <div class="meta">屏幕中心的圆点 = 你去的方向 · 青线连到下一个环 · 淡青管道 = 进近方向 · 淡青点 = 压坡后 2 秒的位置 · 穿窄缝有加分 · 擦环会告诉你偏出几米<br><div id="metaTouch" style="display:none"><b>触屏操作</b>：拖拽屏幕=转向/俯仰 · 底部按住 ◀▶ 转向、▲▼ 俯仰 · <b>「改平」</b>改平 · <b>「倾」</b>陀螺仪转向（需系统浏览器打开）· <b>开伞</b>/<b>落地</b> 见标注 · 左上 ? 随时看帮助</div><div id="metaDesk"><b>键盘操作</b>：W/S 俯仰 · A/D 滚转 · <b>空格 改平归零</b> · E 着陆模式（自动改平 · 仍可转向）· <b>F 开伞/收翼（形态档才有）</b> · R 重来 · 左上 ? 随时看帮助</div></div>
 </div></div>
 
+<button id="btnHelp" title="帮助">?</button>
 <div id="sendBar"><button id="btnSend">交回这一轮结果（CSV）</button>
   <span>记录只存在这台设备的浏览器里，导出后发给我就行</span></div>
+<div id="helpModal"><div class="box"><h2>怎么玩</h2><div id="helpBody" style="font-size:13px;line-height:1.7"></div>
+  <div class="chips" style="margin-top:12px"><button id="btnHelpClose">知道了，继续飞</button></div></div></div>
 <div id="dbar"><button id="btnCsv">导出 CSV</button><button id="btnClear">清空</button><span id="dArm">组别 隐藏</span></div>
 
 <div id="surveyModal"><div class="box">
@@ -1383,7 +1388,7 @@ function step(dt,t){
 /* ============================================================
    4. 输入
    ============================================================ */
-let pitchCmd=0, rollCmd=0, flare=0, keys={};
+let pitchCmd=0, rollCmd=0, flare=0, keys={}, hint1=false, hint2=false;
 function markInput(){ if(st.alive&&current&&current.firstInput==null) current.firstInput=Math.round(performance.now()-st.t0); }
 /* 空格 = 改平归零：清掉俯仰/滚转输入并取消着陆模式。
    新手最常见的卡点不是转不过去，而是想直飞却还挂在坡上——所以给一个明确的中立键。 */
@@ -1599,7 +1604,9 @@ document.querySelectorAll('#touch button').forEach(b=>{
 });
 addEventListener('blur',()=>{ keys.w=keys.s=keys.a=keys.d=false; drag=null; });
 document.addEventListener('visibilitychange',()=>{ if(document.hidden){ keys.w=keys.s=keys.a=keys.d=false; drag=null; } });
-if(matchMedia('(pointer:coarse)').matches){ document.getElementById('touch').style.display='flex'; }
+const COARSE=matchMedia('(pointer:coarse)').matches;
+if(COARSE){ document.getElementById('touch').style.display='flex';
+  document.getElementById('metaTouch').style.display='block'; document.getElementById('metaDesk').style.display='none'; }
 /* 陀螺仪转向：可选开关、默认关，不影响现有操作与盲测口径。
    开启那一刻的握持姿态记为中立；按"改平"或转屏会重新校准。
    仅触屏设备有意义；iOS 需要在用户手势里申请授权。 */
@@ -1636,6 +1643,19 @@ function gyroToggle(btn){
       .catch(()=>toast('陀螺仪授权失败 · App 内置浏览器常如此 · 请复制链接改用 Safari/Chrome 打开'));
   } else attach();
 }
+/* 帮助模式：? 键随时调出操作卡，打开期间模拟暂停（玩家反馈"开始不知道怎样操作"）。 */
+let helpOpen=false;
+function helpToggle(){
+  helpOpen=!helpOpen;
+  document.getElementById('helpModal').style.display=helpOpen?'flex':'none';
+  if(helpOpen){ keys.w=keys.s=keys.a=keys.d=false; drag=null;
+    document.getElementById('helpBody').innerHTML=
+      (COARSE?document.getElementById('metaTouch').innerHTML:document.getElementById('metaDesk').innerHTML)+
+      '<div style="margin-top:8px">目标：穿环续时间 · 跑完 10 口按落地把高度兑成积分 · 左上 ? 可再打开本页</div>';
+  }
+}
+document.getElementById('btnHelp').addEventListener('pointerdown',e=>{ e.preventDefault(); helpToggle(); });
+document.getElementById('btnHelpClose').addEventListener('pointerdown',e=>{ e.preventDefault(); if(helpOpen) helpToggle(); });
 function toast(t){ const el=document.getElementById('toast'); el.textContent=t; el.style.opacity=1;
   clearTimeout(toast._t); toast._t=setTimeout(()=>el.style.opacity=0,900); }
 
@@ -1900,7 +1920,7 @@ function frame(now){
   const dt=Math.min(0.033,(now-last)/1000); last=now; const t=now/1000;
   if(SIMFAST){ requestAnimationFrame(frame); return; }
   fps=fps*0.9+(1/Math.max(0.001,dt))*0.1;
-  if(st.alive && !gated){
+  if(st.alive && !gated && !helpOpen){
     pitchCmd = keys.w?1 : keys.s?-1 : (drag?pitchCmd:0);
     rollCmd  = drag? rollCmd : (keys.a?-1 : keys.d?1 : 0);
     if(ASSIST && mkTarget && st.agl>130 && !flare && !(keys.w||keys.s||keys.a||keys.d||drag)){
@@ -1924,6 +1944,11 @@ function frame(now){
     if(gyro.on){ if(flare<=0) pitchCmd=gyro.pitch; rollCmd=gyro.roll; }
     if(!drag){ /* 键盘控制时保持 */ }
     step(dt,t);
+    if(current&&current.idx===1&&st.alive){
+      const el=(performance.now()-st.t0)/1000;
+      if(!hint1&&el>1.5){ hint1=true; toast(COARSE?'触屏：拖拽屏幕转向/俯仰 · 按住底部按钮也行':'按键：W/S 俯仰 · A/D 滚转 · 空格改平'); }
+      else if(!hint2&&el>12){ hint2=true; toast('穿环续时间 · 窄口前慢一点对正'); }
+    }
   }
   /* 相机 */
   const m=modelMatrix(st.pos[0],st.pos[1],st.pos[2],1,1,1,st.yaw,st.pitch,st.roll);
