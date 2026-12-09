@@ -231,7 +231,7 @@ canvas#gl{touch-action:none}
   <div id="introShaft" style="display:none"><ol>
     <li><b>这是一口竖井，不是横着飞</b>：你从约 <span id="sTop">300</span> 米高处开始往下掉，<span id="sGates">8</span> 道遗迹口<b>竖着堆在你下方、沿井壁一圈一圈往下绕</b>，每两道之间落差约 <span id="sDrop">36</span> 米。屏幕上<b>亮青色的那个口</b>就是下一个目标，左上角写着它是<b>第几口</b>、还有多深、要往哪压。</li>
     <li><b>口不在你正下方，得先压方向才够得到</b>：相邻两口横向错开约 <span id="sOffM">19</span> 米、最远的一道离第一口 <span id="sOff">26</span> 米 —— 松手只会直落，必须用 <b>◀▶ / A D</b> 把方向压到口上。<b>收翼俯冲</b>掉得快、往前冲得也远（够得到远处那个口）；<b>开伞</b>会被刹住、掉得慢，用来把方位对正再落进窄口。常规口直径 <span id="sRing">32</span> 米，第 <span id="sNarrowIdx">3、5、7</span> 口收成 <span id="sNarrow">24 → 24 → 20m</span>，最后一口只剩 <span id="sLast">18</span> 米，它是唯一让你出井的口。</li>
-    <li><b>大口要冲、小口要对正</b>：常规口要空速 <b><span id="sFastMin">18</span> m/s 以上</b>穿过才有 <span id="sFastX">1.7</span>×；收成小口的那几口要 <b><span id="sSlow">20.5</span> m/s 以内</b>才有 <span id="sSlowX">1.8</span>×。<b>时间在倒数</b>：开局 <span id="sClock">10</span> 秒，穿一口续 <span id="sBonus">3.6</span> 秒、冲的那一下多续 <span id="sFastTime">1.6</span> 秒，最多存 <span id="sClockMax">16</span> 秒。</li>
+    <li><b>大口要冲、小口要对正</b>：常规口要空速 <b><span id="sFastMin">18</span> m/s 以上</b>穿过才有 <span id="sFastX">1.7</span>×；收成小口的那几口要 <b><span id="sSlow">20.5</span> m/s 以内</b>才有 <span id="sSlowX">1.8</span>×。<b>格数在往下走</b>：开局 <span id="sClock">12</span> 格，每穿一口花 1 格；<b>形态用对退回 <span id="sBonus">0.75</span> 格</b>（大口收翼冲 / 小口开伞对正），形态没对上就不退；错过一口再罚 <span id="sTickMiss">1.5</span> 格；另外每 <span id="sTickSec">12</span> 秒白掉 1 格，所以在井里拖得越久掉得越多。</li>
     <li id="sMode" style="display:none"><b>按 F 在空中换形态</b>：<b>收翼</b>＝约 <span id="sVtuck">24</span> m/s，掉得快、转弯大；<b>开伞</b>＝约 <span id="sVcan">10.5</span> m/s，掉得慢、转得紧，开伞那一刻把俯冲攒的速度换成一次抬升。小口要用开伞才慢得下来。</li>
     <li><b>出井以后是滑翔，剩下的高度要自己兑</b>：穿过最后一口自动开伞，之后全是滑翔 —— <b>按 E</b>（触屏点「落地」）把剩余高度兑成积分，<b>不按就是 0 分</b>。<b>连击满 <span id="sUnlock">8</span></b> 解锁飞翼套装；名次 D→S 和历史最佳记在这台设备上。</li>
   </ol></div>
@@ -1067,14 +1067,43 @@ const DIVE={GATES:7, RING:26, SP0:130, SP1:90, GRAD:8*G2R, OFF:{2:45,4:-45}, LAS
   CLOCK:12, CLOCK_MAX:20, BONUS:4.0, FAST_TIME:2.0, UNLOCK:8, S_FAST:2, S_SLOW:3,
   WALL_R:54, FAST_MIN:22, FAST_X:1.7, NARROW_X:1.8, NARROW_BASE:90};
 /* 垂直俯冲井几何（ADR 0015）：真人判定 8° 俯冲线仍读成水平滑翔 ⇒ 垂直感只能来自
-   "近垂直俯冲 + 竖着堆的几何"。8 口沿一条竖线自上而下堆叠（垂直遗迹），每口落差 30m、
-   横向错位 ±8m：宽口收翼冲、错位/窄口开伞慢降。井壁 6 根断柱从地面立到顶口之上。 */
+   "近垂直俯冲 + 竖着堆的几何"。8 口沿一条竖线自上而下堆叠（垂直遗迹），每口落差 DROP=36m、
+   横向按下面 OFF 那张表螺旋错开（相邻两口 16~21m）：宽口收翼冲、错位/窄口开伞慢降。
+   井壁 6 根断柱从地面立到顶口之上。
+   2026-12-09 改注释：原文写「每口落差 30m、横向错位 ±8m」，那是 OFF 还是 ±8m 时代的数，
+   后来 DROP 改成 36、OFF 换成螺旋表，注释没跟着改。outputs/健康检查-2026-12-08.md 第 4 条
+   「前四口白给」引用的「偏移 0,0,+8,+8」就是从这句过期注释抄的，实际前四口离井心是
+   0 / 17.0 / 26.3 / 27.8m —— 那条读数作废。 */
 const SHAFT={GATES:8, RING:16, NARROW:{2:12,4:12,6:10}, LAST_R:9, DROP:36, TOP:300,
-  /* 口沿井壁一圈一圈往下绕（[x,z] 相对井心）：相邻两口横向错开 16~21m、最远一道离井心 26m。
+  /* 口沿井壁一圈一圈往下绕（[x,z] 相对井心）：相邻两口横向错开 16.1~21.3m、最远一道离井心 27.8m
+     （2026-12-09 校正：原写 16~21m / 26m，按上面这张表算出来是这两个数）。
      原来只错 ±8m 且全在 x 上，等于"松手也差不多能撞到"，玩家按方向键没有兑现处（反馈
      "转向范围太小"）。拉开之后每一个口都得先压方向才够得到。 */
   OFF:[[0,0],[12,12],[26,4],[24,-14],[8,-26],[-10,-22],[-24,-6],[-14,12]],
   CLOCK:10, CLOCK_MAX:16, BONUS:3.6, FAST_TIME:1.6,
+  /* 2026-12-09 换成「按口给格」：仪表从秒改成格（outputs/健康检查-2026-12-09.md 第八节）。
+     为什么必须换口径而不是调数：同样 8 口，一路收翼在井里花 12.5 秒、一路开伞花 28.0 秒
+     （差 2.2 倍）。旧的补时是「每口固定续 3.6 秒」，于是收翼每口净赚 2~3.6 秒 ⇒ 立刻顶在上限
+     16 上一动不动（仪表死的）；开伞每口净赚 0.1 秒 ⇒ 勉强不掉。同一个数服务不了这两种打法，
+     砍 FAST_TIME / 砍 BONUS / 降 CLOCK_MAX 三条路都验算过，全部撞墙。
+     新口径里「一口就是一口」，跟花了几秒无关，所以快慢打法读到的是同一把尺子：
+       起手 TICKS 格；每穿一口花 1 格；形态用对（宽口收翼 / 窄口开伞）退回 TICK_OK 格；
+       错过一口再扣 TICK_MISS 格；另外每 TICK_SEC 秒白掉 1 格。
+     最后那条按秒的白掉是故意留的：纯粹按口给格的话，磨蹭就完全没有代价了（可以停在半空不动），
+     时间压力会整个消失 —— 那是把旧毛病换成新毛病。留一条慢掉，磨蹭照样会输，只是不再由
+     「你选的是快形态还是慢形态」来决定你输不输。
+     TICKS 同时当上限用 ⇒ 结构上不可能超过起手值，「顶格」这件事不会再发生。
+     这四个数扫过参（work/tick-sweep.mjs，9 档 × 4 腿 × 6 局）：
+       TICK_SEC 是唯一真正起作用的旋钮，它决定「快慢打法还读不读得出差别」——
+       完全不白掉（∞）时一路收翼与一路开伞都正好落在 7 格，差别归零；
+       每 6 秒掉 1 格时开伞只剩 2.34 格（比告急线还低，等于把合法打法判成要输）；
+       每 12 秒掉 1 格得到 收翼 5.96 / 开伞 4.67 / 按口换形态 8.40，三种打法都在线上方且仍按
+       「形态对不对」排序，所以定在 12。
+     照实记一条没解决的事：井里玩家一直在往下掉，没有「停在半空不动」这种打法可罚，
+     所以这条按秒的慢掉实际上罚不到磨蹭、只罚「你选了慢形态」。要真罚磨蹭得另找判据（文档第十节）。
+     下面 CLOCK/CLOCK_MAX/BONUS/FAST_TIME 只在别的赛道档用；井走格以后它们不参与计算，
+     但关卡说明与旋钮仍读它们，所以先留着不删。 */
+  TICKS:12, TICK_OK:0.75, TICK_MISS:1.5, TICK_SEC:12.0,
   UNLOCK:8, S_FAST:2, S_SLOW:3, FAST_MIN:18, FAST_X:1.7, NARROW_X:1.8, NARROW_BASE:90,
   TUCK_V:24, CAN_V:10.5,
   /* 前进速度按形态给：收翼 23 m/s（俯冲又掉得快又冲得远）、开伞 6.5 m/s（被刹住、把方位对正
@@ -1120,6 +1149,10 @@ const SKI={ GATES:10, RING:16, NARROW:{3:10,6:10,9:10}, NARROW_OFF:34, SPACING:1
   FINISH_PAD:150 };                          /* 过完最后一道门再滑这么多米就收这一趟 */
 /* 赛道的时限/口数口径抽成一个函数：竖管与闸门链共用同一条 HUD、同一条名次、同一段文案。 */
 function course(){ return st.tubeShape==='shaft'? SHAFT : (st.tubeShape==='ski'? SKI : (flowLike()? FLOW : (st.tubeShape==='dive'? DIVE : TUBE))); }
+/* 这一档的仪表是「格」还是「秒」：配置里有 TICKS 就按格走，没有就还是原来的秒。
+   做成按档开关而不是全局换掉，是为了先只改俯冲井 —— 竖管／闸门链／俯冲线／滑雪四条线
+   的秒数都是各自扫参定出来的，一起换等于四份读数同时作废，得一条条重验。 */
+const tickMode = ()=> !!course().TICKS;
 /* 奖励/速度带/墙/错过判定这些口径，俯冲线与闸门链共用（同一套宽口冲/窄口对正）；
    竖管保持上一轮口径不动，历史读数仍然可比。
    滑雪关不进这个函数：它没有管壁圆盘要画，判错过要按"沿雪道往前越过"算而不是按盘面法线。 */
@@ -1773,11 +1806,19 @@ function step(dt,t){
       }
       const pts=Math.round(base*(1+spd/22)*mult*nx); st.score+=pts;
       if(st.tube){
-        /* 闸门链的续时与计分同一条逻辑：只有"敢冲"才多续命。竖管（spiral）一律 BONUS，不动。 */
-        const give = course().BONUS + ((flowLike() && fastHit)? (course().FAST_TIME||0) : 0);
-        st.clock=Math.min(course().CLOCK_MAX, st.clock+give); st.clockWarn=0;
+        /* 两种仪表口径，按档二选一（tickMode 见 course() 下面那句）：
+           秒（竖管／闸门链／俯冲线／滑雪）—— 每口固定续 BONUS 秒，闸门链的宽口再续 FAST_TIME；
+           格（俯冲井）—— 每穿一口花 1 格，形态用对退回 TICK_OK 格，净变化永远是负的。
+           「形态用对」就是 fastHit（宽口冲到了）或 slowHit（窄口刹到了），这两件事天然互斥，
+           所以不用另立一个判据。格口径下上限就是起手值 TICKS，且没有任何一条加法能让它回升 ⇒
+           「仪表顶在上限一动不动」这个毛病在结构上不会再出现（原来收翼每口净赚 2~3.6 秒）。 */
+        const tick = tickMode();
+        const give = tick
+          ? -1 + ((fastHit||slowHit)? course().TICK_OK : 0)
+          : course().BONUS + ((flowLike() && fastHit)? (course().FAST_TIME||0) : 0);
+        st.clock = Math.min(tick? course().TICKS : course().CLOCK_MAX, st.clock+give); st.clockWarn=0;
         const tag = slowHit? ' · 刹车对正 ×'+(skiLike()? course().SLOW_X : (flowLike()? course().NARROW_X : MODE.SLOW_X)).toFixed(1)
-          : fastHit? ' · 冲刺 ×'+course().FAST_X.toFixed(1)+(flowLike()? ' · 多续 '+course().FAST_TIME+'s' : '')
+          : fastHit? ' · 冲刺 ×'+course().FAST_X.toFixed(1)+(flowLike()&&!tick? ' · 多续 '+course().FAST_TIME+'s' : '')
           : (skiLike()
               ? (r.wide? ' · 太慢 · 蹲低（W）冲过去才有 ×'+course().FAST_X.toFixed(1)
                        : ' · 太快 · 刹车（S）慢一点才穿得进')
@@ -1786,7 +1827,9 @@ function step(dt,t){
                            : ' · 太快 · 开伞对正才有 ×'+course().NARROW_X.toFixed(1))
                   : (r.narrow&&st.modeFeature? ' · 太快 · 开伞慢一点才有加分' : '')));
         toast((skiLike()? '门 ' : '口 ')+(r.idx+1)+(r.narrow?(skiLike()? ' · 窄门':' · 窄口'):'')+' 穿过 +'+pts+' · 连击 '+st.streak+
-          ' · ×'+mult.toFixed(2)+' · 续 '+give+'s'+tag);
+          ' · ×'+mult.toFixed(2)+' · '+
+          (tick? give.toFixed(2)+' 格'+((fastHit||slowHit)? '（形态对 · 退回 '+course().TICK_OK+'）' : '（形态没对上 · 没退回）')
+               : '续 '+give+'s')+tag);
         audioPing(430+Math.min(st.streak,10)*72); st.flash=1;
         if(st.streak>=course().UNLOCK && !st.unlock){ st.unlock=1;
           toast(skiLike()? '连击 '+st.streak+' · 雪板套装解锁（板面换色）' : '连击 '+st.streak+' · 飞翼套装解锁（翼面换色）'); audioPing(); }
@@ -1811,14 +1854,18 @@ function step(dt,t){
   /* 闸门链的错过判定：没有管心可用，改成"沿盘面法线已经越过这道口 r+30m 还没穿中"。
      必须先当过目标（tgtFor）才允许判错过，否则出生点相对后面几口的平面可能已经站在穿过那一侧，
      开局就会误报错过（work/tube-diag2.mjs 是同一类 bug 的竖管版本）。 */
+  /* 错过一口：连击清零，格口径下这一口还要再罚 TICK_MISS 格。
+     三条赛道共用这一句 —— 错过判定散在三个分支里（闸门链／竖管各一套几何），
+     各写一份的话以后调罚分一定会漏掉某一处。秒口径下罚分本来就是「少续一笔」，不用另加。 */
+  function missRing(msg){ st.streak=0; if(tickMode()) st.clock-=course().TICK_MISS; toast(msg); }
   if(flowLike() || skiLike()){
     for(const r of st.rings){
       if(r.got || r.skip || r.tgtFor===undefined) continue;
-      if(r.flat){ if(st.pos[1] < r.y-(r.r+26)){ r.skip=1; st.streak=0;
-        toast('错过口 '+(r.idx+1)+' · 连击中断 · 时间不会续上'); } continue; }
+      if(r.flat){ if(st.pos[1] < r.y-(r.r+26)){ r.skip=1;
+        missRing('错过口 '+(r.idx+1)+' · 连击中断'+(tickMode()? ' · 罚 '+course().TICK_MISS+' 格' : ' · 时间不会续上')); } continue; }
       const nx=Math.sin(r.azim), nz=Math.cos(r.azim);
-      if((st.pos[0]-r.x)*nx+(st.pos[2]-r.z)*nz > r.r+30){ r.skip=1; st.streak=0;
-        toast('错过'+(skiLike()? '门 ' : '口 ')+(r.idx+1)+' · 连击中断 · 时间不会续上'); }
+      if((st.pos[0]-r.x)*nx+(st.pos[2]-r.z)*nz > r.r+30){ r.skip=1;
+        missRing('错过'+(skiLike()? '门 ' : '口 ')+(r.idx+1)+' · 连击中断'+(tickMode()? ' · 罚 '+course().TICK_MISS+' 格' : ' · 时间不会续上')); }
     }
   }
   /* 错过判定（只属于赛道档）：不能用"过了盘面"——环口是 26m 的洞，而判穿用的竖直平面是无限的，
@@ -1829,21 +1876,38 @@ function step(dt,t){
     for(const r of st.rings){
       if(r.got || r.skip) continue;
       let dA=ang-Math.atan2(r.x-tc.x, r.z-tc.z); dA=Math.atan2(Math.sin(dA),Math.cos(dA));
-      if(dA>0.55 && st.pos[1]<r.y-6){ r.skip=1; st.streak=0;
-        toast('错过口 '+(r.idx+1)+' · 连击中断 · 时间不会续上'); }
+      if(dA>0.55 && st.pos[1]<r.y-6){ r.skip=1;
+        missRing('错过口 '+(r.idx+1)+' · 连击中断'+(tickMode()? ' · 罚 '+course().TICK_MISS+' 格' : ' · 时间不会续上')); }
     }
   }
   /* 赛道倒计时：时间花完 = 这一把结束（不计坠地）。配平节奏每口净亏约 1.1s、
      磨蹭每口只净亏约 0.1s，而每一次错过少 5.5s —— 倒计时的主惩罚是"错过"，不是"不够快"。 */
   if(st.tube && st.alive && st.rings.every(r=>r.got||r.skip)) st.clockFrozen=1;   /* 赛道跑完：表不再催命 */
-  if(st.tube && st.alive && !st.clockFrozen){ st.clock-=dt;
+  if(st.tube && st.alive && !st.clockFrozen){
+    /* 两种口径的掉法：
+       秒 —— 每帧掉 1 秒，穿一口补回 BONUS 秒（原来那条）；
+       格 —— 每 TICK_SEC 秒才白掉 1 格，主要的消耗是「一口一口花掉」与「错过罚掉」。
+       格口径下留这条按秒的慢掉是必须的：纯粹按口给格的话磨蹭就没有任何代价（能停在半空不动），
+       时间压力会整个消失。掉得比穿口慢得多，所以它只罚磨蹭、不罚「你选了慢形态」。 */
+    const tk = tickMode();
+    st.clock -= tk? dt/course().TICK_SEC : dt;
+    /* 告急线与心跳线：秒口径是 9 / 10 秒（各档扫参定出来的）；格口径按起手格数的比例给。
+       比例必须先算清「理论最低收尾」是多少：起手 12 格、8 口每口 1 格，就算全穿且形态一次都没对
+       也只剩 4 格 = 33%；形态全对的极限是 12-8+8×0.75 = 10 格 = 83%。所以可达区间只有 33%~83%，
+       门槛画在 35% / 45% 的话「完美但不完美」这一档自己就在线下面（第一版就是这么错的，
+       一路开伞被打成告急、S 级谁都拿不到）。改成 22% / 33%：低于「全穿无退回」才算真的出事，
+       而错过一口罚 1.5 格，错过两三口就会掉到这条线下 ⇒ 时间压力还在，只是不再由形态快慢决定。
+       实测三条腿的收尾：收翼 5.96 / 开伞 4.67 / 按口换形态 8.40，全在线上方（work/tick-sweep.mjs）。 */
+    const warnAt = tk? course().TICKS*0.22 : 9, beatAt = tk? course().TICKS*0.33 : 10;
     /* 告急提示按关卡给：井里"加速"是收翼（F 键）不是推杆，推杆在井里改不了下落速度。
        照旧提示"推杆加速"等于叫玩家做一个没有用的动作。 */
-    if(st.clock<9 && !st.clockWarn){ st.clockWarn=1; audioPing(240);
-      toast(skiLike()? '时间告急 · 蹲低（W）抢下一道门'
+    if(st.clock<warnAt && !st.clockWarn){ st.clockWarn=1; audioPing(240);
+      toast(tk? '格数告急 · 形态对上才退得回来（宽口收翼 / 窄口开伞）'
+        : skiLike()? '时间告急 · 蹲低（W）抢下一道门'
         : st.tubeShape==='shaft'? '时间告急 · 按 F 收翼俯冲抢下一个口' : '时间告急 · 推杆加速抢下一个口'); }
-    /* 红区心跳：0.62s 一下、越缺时间音越高。告急不该只是一行红字。 */
-    if(st.clock<10){ st.beat-=dt; if(st.beat<=0){ st.beat=0.62; audioPing(206+Math.round((10-st.clock)*9)); } }
+    /* 红区心跳：0.62s 一下、越缺音越高。告急不该只是一行红字。 */
+    if(st.clock<beatAt){ st.beat-=dt;
+      if(st.beat<=0){ st.beat=0.62; audioPing(206+Math.round((beatAt-st.clock)*(tk? 24 : 9))); } }
     if(st.clock<=0){ st.timeout=1; endSession(false,'timeout'); return; } }
   /* 接地判定 */
   st.landReady = landState(air);
@@ -2206,7 +2270,7 @@ function newSession(){
   st.peak=0; st.sink=0; st.alive=true; st.brush=0; st.grazes=0; flare=0; st.flareAgl=0; st.commitArmed=0; aglBand=1e9;
   st.streak=0; st.streakMax=0; st.timeout=0; st.unlock=0; st.rank=''; st.clockWarn=0; st.clockFrozen=0;
   st.trail=[]; st.trailT=0; st.flash=0; st.beat=0;
-  st.clock = st.tube? course().CLOCK : 0;
+  st.clock = st.tube? (course().TICKS || course().CLOCK) : 0;   /* 有 TICKS 的档起手就是格数 */
   for(const g of st.gates) g.got=false;
   targetRing=null;
   /* 开局一句话说明"要做什么"：投放版在开场文案之后 1.2 秒出现（遮罩期间 st.alive=false，不会提前露出） */
@@ -2244,7 +2308,11 @@ function rankOf(){
     if(h>=G) return 'A';
     return h>=G-2? 'B' : (h>=G-5? 'C' : 'D');
   }
-  if(h>=course().GATES && sm>=course().GATES && st.clock>=15) return 'S';
+  /* 余量门槛跟着仪表口径走（秒 → 15 秒、格 → 起手格数的 40%）。
+     照实写一句：**俯冲井走不到这一行** —— 它是 flowLike，上面那个分支就已经 return 了，
+     井的 S 是靠「快口 ≥S_FAST 且慢口 ≥S_SLOW」判的，跟剩多少格无关。
+     这里改成跟着口径是为了给以后走这条分支的档留对的口径，不是给井调难度。 */
+  if(h>=course().GATES && sm>=course().GATES && st.clock>=(tickMode()? course().TICKS*0.4 : 15)) return 'S';
   if(h>=course().GATES) return 'A';
   if(h>=8) return 'B';
   if(h>=5) return 'C';
@@ -2939,7 +3007,12 @@ function frame(now){
   gl.bindVertexArray(null);
   /* 张力层：倒计时进红区就压黑屏幕边缘（并有心跳），穿口的瞬间闪一次暖光。
      只属于赛道档，不改物理也不改判定——它把"时间在往下掉"从一行字变成身体能感觉到的事。 */
-  const tenNow=(st.tube && st.alive && !st.clockFrozen && st.clock<10)? 0.50+0.22*Math.sin(t*7.4) : 0;
+  /* 红区那条线跟心跳同一条（tickMode 见 course() 下面）：照抄 10 秒的话，
+     格口径起手 12 格意味着屏幕从头到尾都是黑的。
+     比例必须与上面 beatAt 一致 —— 两条线不是同一处，早先一个 0.33 一个 0.45，
+     结果是「该压黑的时候不压、不该压的时候一直压」。 */
+  const tenAt=(tickMode()? course().TICKS*0.33 : 10);
+  const tenNow=(st.tube && st.alive && !st.clockFrozen && st.clock<tenAt)? 0.50+0.22*Math.sin(t*7.4) : 0;
   document.getElementById('tension').style.opacity=tenNow.toFixed(2);
   st.flash=Math.max(0, st.flash-dt*3.2);
   st.morphFlash=Math.max(0, (st.morphFlash||0)-dt*2.6);
@@ -3017,10 +3090,12 @@ function frame(now){
     const clockRow=document.getElementById('clockRow');
     if(clockRow){ clockRow.style.display = st.tube? 'flex':'none';
       const cl=document.getElementById('hClock');
-      if(cl){ const ck=Math.max(0,st.clock);
-        cl.textContent = st.clockFrozen? '完成' : Math.ceil(ck)+'s';
-        const urgent=ck<12;
-        cl.style.color = st.clockFrozen? '#9fe8c4' : (urgent? '#ff6f4d' : (ck<14? '#ff8f6b' : '#ffd9a8'));
+      if(cl){ const ck=Math.max(0,st.clock), tk=tickMode();
+        cl.textContent = st.clockFrozen? '完成' : (tk? ck.toFixed(1)+' 格' : Math.ceil(ck)+'s');
+        /* 变色线跟着口径走：秒口径那两条是 12 / 14 秒，格口径按起手格数的比例给。
+           红的那条与告急线 beatAt 同值（0.22×12 = 2.64 格），橙的那条略高一点当预告。 */
+        const urgent=ck < (tk? course().TICKS*0.22 : 12), warn=ck < (tk? course().TICKS*0.40 : 14);
+        cl.style.color = st.clockFrozen? '#9fe8c4' : (urgent? '#ff6f4d' : (warn? '#ff8f6b' : '#ffd9a8'));
         cl.style.textShadow = urgent? '0 0 12px rgba(255,111,77,.8)' : 'none'; } }
     /* 形态行只在形态档出现，和倒计时行同理：它就是处理条件本身，不是可用性线索。
        文字要带上"快/准"这一对，不然"开伞"只是一个名字，玩家读不出它在换什么。 */
@@ -3141,8 +3216,10 @@ function frame(now){
       lc.style.borderColor = okLand? 'rgba(159,232,196,.75)' : 'rgba(255,178,96,.6)';
       lc.style.color = okLand? '#c9f0dd' : '#ffe1bd';
       document.getElementById('landRow').style.display = phase==='fly'? 'none' : 'flex';
+      /* 姿态已经对了、但还没「进入着陆」时，别只写「就绪」——:1686 的口径是按 E **或**近地满拉杆
+         都算进入，只写「就绪 · 拉杆落地」玩家会以为不用做那个动作就有分。 */
       document.getElementById('hLand').textContent = farGround? '地面远 · 往低处飞'
-        : (okLand? '就绪 · 拉杆落地' : whyLand);
+        : (okLand? (st.commitArmed? '就绪 · 保持姿态接地' : '姿态对了 · 按 E 或满拉杆兑现') : whyLand);
       document.getElementById('hLand').style.color = (!farGround && okLand)? '#9fe8c4' : '#ffc98a';
     } else {
       document.getElementById('guide').textContent = st.tube? '赛道穿完 · '+(COARSE?'点「落地」':'按 E')+'兑现剩余高度' : '跟着亮青色的环飞';
@@ -3225,8 +3302,8 @@ function introCopy(){ const tube=!!st.tube, dive=st.tubeShape==='dive', shaft=st
        "横穿的闸门线 / 缓降的线"，和标题的"垂直往下"自相矛盾（口数、偏移、收窄、时限也不同）。 */
     const topH=Math.round((st.rings[0].y-terrainH(st.rings[0].x,st.rings[0].z))/5)*5;
     document.getElementById('introTitle').textContent='俯冲井挑战';
-    document.getElementById('introSub').textContent='从约 '+topH+' 米往下 · 穿 '+SHAFT.GATES+' 口沿井壁绕下来的遗迹 · 开局 '+SHAFT.CLOCK+' 秒、穿一口续 '+SHAFT.BONUS+
-      ' 秒 · 收翼俯冲冲得远、开伞刹住对正 · 出井自动开伞、滑翔落地兑现 · 一局约 60–90 秒';
+    document.getElementById('introSub').textContent='从约 '+topH+' 米往下 · 穿 '+SHAFT.GATES+' 口沿井壁绕下来的遗迹 · 仪表按格不给秒：开局 '+SHAFT.TICKS+
+      ' 格、每穿一口花 1 格、形态用对退回 '+SHAFT.TICK_OK+' 格 · 收翼俯冲冲得远、开伞刹住对正 · 出井自动开伞、滑翔落地兑现 · 一局约 60–90 秒';
     const nk=Object.keys(SHAFT.NARROW).map(Number).sort((x,y)=>x-y);
     /* 横向错位现在是二维的（一圈一圈往下绕），所以这里直接从排好的口算：
        相邻两口平均错开多少米、最远一道离井心多少米。 */
@@ -3239,8 +3316,11 @@ function introCopy(){ const tube=!!st.tube, dive=st.tubeShape==='dive', shaft=st
     set('sOff',Math.round(far)); set('sOffM',Math.round(sum/(st.rings.length-1)));
     set('sFastMin',SHAFT.FAST_MIN); set('sFastX',SHAFT.FAST_X);
     set('sSlow',MODE.SLOW_MAX); set('sSlowX',SHAFT.NARROW_X);
-    set('sClock',SHAFT.CLOCK); set('sBonus',SHAFT.BONUS); set('sFastTime',SHAFT.FAST_TIME);
-    set('sClockMax',SHAFT.CLOCK_MAX); set('sUnlock',SHAFT.UNLOCK);
+    /* 这四个槽位现在装的是「格」那套数（原来装开局秒数／续时／冲的加时／存时上限）。
+       井已经不走秒口径，再显示那四个数就是四个不起作用的旋钮，玩家照着调没有反应。 */
+    set('sClock',SHAFT.TICKS); set('sBonus',SHAFT.TICK_OK);
+    set('sTickMiss',SHAFT.TICK_MISS); set('sTickSec',SHAFT.TICK_SEC);
+    set('sUnlock',SHAFT.UNLOCK);
     set('sVtuck',modeVs()); set('sVcan',modeVc());
     const sm=document.getElementById('sMode');
     if(sm) sm.style.display = st.modeFeature? 'block':'none';
