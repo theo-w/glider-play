@@ -641,29 +641,42 @@ const canopyMesh=(()=>{
     I.push(a,b,a+1, a+1,b,b+1); }
   return makeMesh(progProp,P,N,I);
 })();
+/* 方块 helper。原来是 pilotMesh 那个 IIFE 里的闭包，现在提到外面：
+   身体要拆成「躯干+头」与「四肢」两块网格分别画（下面），两块共用这一个 helper。 */
+function pbox(P,N,I,cx,cy,cz,sx,sy,sz){
+  const x0=cx-sx/2,x1=cx+sx/2,y0=cy-sy/2,y1=cy+sy/2,z0=cz-sz/2,z1=cz+sz/2;
+  const base=P.length/3;
+  const faces=[
+    [[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],[0,0,1]],
+    [[x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0],[0,0,-1]],
+    [[x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[1,0,0]],
+    [[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0],[-1,0,0]],
+    [[x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0],[0,1,0]],
+    [[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1],[0,-1,0]] ];
+  for(const fc of faces){ for(let k=0;k<4;k++){ P.push(fc[k][0],fc[k][1],fc[k][2]); N.push(fc[4][0],fc[4][1],fc[4][2]); }
+    I.push(base,base+1,base+2, base,base+2,base+3); }
+}
 /* 伞翼滑翔人（视频借鉴：镜头里得有一个"人"在飞，而不是一片翼面）。
-   张臂 + 并腿后伸；深色剪影在亮天空下最读得出形。解锁飞翼套装换青色飞行服。 */
-const pilotMesh=(()=>{
+   张臂 + 并腿后伸；深色剪影在亮天空下最读得出形。解锁飞翼套装换青色飞行服。
+
+   2026-12-09 拆成两块，因为设计方提「飞翔中身体的变化也较少，身体展开、俯冲都会有身体的明显变化」：
+   原来一整块网格、收翼和开伞用同一个模型同一个矩阵，整个文件里没有任何一个顶点会动，
+   所以换形态在屏幕上只有翼面在动、人不动（ADR 0012 那次只补了翼面这一半）。
+   现在：pilotTorso = 躯干+头（矩阵照旧不动），pilotLimbs = 双臂+双腿（顶点全部相对身体中心，
+   所以两块网格共用同一个平移量，四肢就能相对躯干动 —— 绘制处见 :2893 附近）。
+   pilotMesh 仍然是原来那五个方块的整块，给滑雪关的蹲姿用（那边不需要形态变化，
+   而且 concat 的顺序与原来逐字相同 ⇒ 滑雪关画面不变）。 */
+const PILOT_TORSO=[[0,-0.16,0, 0.34,0.62,0.22],[0,0.32,0.02, 0.19,0.20,0.19]];
+const PILOT_LIMBS=[[-0.50,0.04,0.03, 0.66,0.11,0.13],[0.50,0.04,0.03, 0.66,0.11,0.13],
+                   [0,-0.74,-0.06, 0.24,0.50,0.17]];
+function pilotMeshFrom(list){
   const P=[],N=[],I=[];
-  const box=(cx,cy,cz,sx,sy,sz)=>{
-    const x0=cx-sx/2,x1=cx+sx/2,y0=cy-sy/2,y1=cy+sy/2,z0=cz-sz/2,z1=cz+sz/2;
-    const base=P.length/3;
-    const faces=[
-      [[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],[0,0,1]],
-      [[x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0],[0,0,-1]],
-      [[x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[1,0,0]],
-      [[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0],[-1,0,0]],
-      [[x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0],[0,1,0]],
-      [[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1],[0,-1,0]] ];
-    for(const fc of faces){ for(let k=0;k<4;k++){ P.push(fc[k][0],fc[k][1],fc[k][2]); N.push(fc[4][0],fc[4][1],fc[4][2]); }
-      I.push(base,base+1,base+2, base,base+2,base+3); } };
-  box(0,-0.16,0, 0.34,0.62,0.22);        /* 躯干 */
-  box(0,0.32,0.02, 0.19,0.20,0.19);      /* 头 */
-  box(-0.50,0.04,0.03, 0.66,0.11,0.13);  /* 左臂 · 张开 */
-  box(0.50,0.04,0.03, 0.66,0.11,0.13);   /* 右臂 · 张开 */
-  box(0,-0.74,-0.06, 0.24,0.50,0.17);    /* 腿 · 并拢后伸 */
+  for(const b of list) pbox(P,N,I,b[0],b[1],b[2],b[3],b[4],b[5]);
   return makeMesh(progProp,P,N,I);
-})();
+}
+const pilotTorso=pilotMeshFrom(PILOT_TORSO);
+const pilotLimbs=pilotMeshFrom(PILOT_LIMBS);
+const pilotMesh=pilotMeshFrom(PILOT_TORSO.concat(PILOT_LIMBS));
 const ringMesh=(()=>{
   const R=1, TU=20, TV=9, P=[],N=[],I=[];
   for(let i=0;i<=TU;i++){ const a=i/TU*Math.PI*2, ca=Math.cos(a), sa=Math.sin(a);
@@ -1143,6 +1156,8 @@ const SKI={ GATES:10, RING:16, NARROW:{3:10,6:10,9:10}, NARROW_OFF:34, SPACING:1
   VMAX:34, VMIN:5, RIDER_H:1.1,
   YR0:1.30, YRK:0.030, YRMIN:0.34,          /* 转向速率随速度收：越快越转不动（转弯半径 ~55m） */
   GRAB:1.00, DRAG:0.0063, SCRUB:0.55, TUCK_X:0.5, BRAKE_X:3.4,
+  /* BOULD 是死配置：全文件只有这一行、没有任何地方读它。雪道上真实的石头数 = PER_GAP × GATES
+     （HUD 与开场文案都按这个算，见 :3290 的 set('kBould',…)）。调石头数量要改 PER_GAP，不是这里。 */
   PER_GAP:4, BOULD:9,
   CLOCK:14, CLOCK_MAX:22, BONUS:4.5, UNLOCK:10,
   FAST_MIN:25, FAST_X:1.6, SLOW_MAX:14, SLOW_X:1.8, NARROW_BASE:90,
@@ -1328,8 +1343,14 @@ function buildSki(){
       /* 别把下一道门正前方堵死：门前 42 米内不放石头，否则就是"看不见就能撞上的墙" */
       const gn=st.rings[Math.min(i+1,SKI.GATES-1)];
       if(Math.hypot(x-gn.x, z-gn.z)<42) continue;
+      /* yaw 不能漏：绘制那行（:2703）把 r.yaw 当旋转角喂给 modelMatrix，漏了这个字段
+         rotY(undefined) 里 Math.cos(undefined) = NaN ⇒ 整张 16 个数的矩阵全 NaN ⇒ 顶点被裁光，
+         一块石头都光栅化不出来。碰撞只读 x/z/rad，所以表现成「撞得到、看不见」——
+         设计方 2026-12-09 提的「滑雪有石头，但没显示」就是这个。滑翔那两处（:840/:849）一直带着 yaw。
+         prand 是按索引算的纯哈希、没有全局计数器，所以补这一项不改动任何石头的数量与落点。 */
       bo.push({x:x, z:z, base:terrainH(x,z)-3, h:9+prand(i*31+k*7+5)*7,
-        rad:4.5+prand(i*31+k*7+9)*3.5, v:Math.floor(prand(i*31+k*7+11)*3)});
+        rad:4.5+prand(i*31+k*7+9)*3.5, v:Math.floor(prand(i*31+k*7+11)*3),
+        yaw:prand(i*31+k*7+13)*6.283});
     }
   }
   st.rocks=bo; st.gates=[];          /* 滑翔那套「穿缝 +90」在雪道上不出现，避免同一趟计两次分 */
@@ -1480,24 +1501,49 @@ function plungeStep(dt,t){
   st.aoa=0; st.cl=0; st.ld=0;
 }
 /* 雪雾粒子：压板越狠、速度越快，扬起的雪越多（参考片里刻雪那一大团白）。
-   纯反馈，不进任何判定；寿命 0.55 秒、上限 90 个。抖动不用 Math.random()：
+   纯反馈，不进任何判定。抖动不用 Math.random()：
    这台机器的世界几何全是固定种子（ADR 0011），粒子也按帧号算，读数才能逐字复现。 */
 let sprayN=0;
 function sjit(k){ const n=Math.sin((sprayN+k)*127.1+seed)*43758.5453; return (n-Math.floor(n))*2-1; }
-function skiSpray(dt, burst){
+/* 两个上限，不是一个 —— 这条是截图换来的教训。
+   原来全场上限 26，撞石头那一下要一次甩 18 个，会被压板的连续雪雾立刻挤掉，所以第一版直接提到 60。
+   但 60 这个上限对连续那一路也生效 ⇒ 压板的雪雾自己就能堆到 60 个，v1 截图里人和板被埋得比改之前更厉害
+   （正是下面那段注释警告过的「不能变成一堵墙」）。所以拆开：
+     SPRAY_CARVE 压板那一路照旧 26 —— 屏幕上的雪雾密度与改动前逐字一样；
+     SPRAY_CAP   全场 60，只有撞石头那一下可以用到（它一次性、0.55 秒就散完，堆不起来）。
+   每个粒子自带 life0，绘制按它算淡出，所以两种寿命不同的雾各自按自己的节奏消失。 */
+const SPRAY_CARVE=26, SPRAY_CAP=60;
+function skiSpray(dt, burst, hitX, hitZ){
   const v=st.skiV, sy=Math.sin(st.yaw), cz=Math.cos(st.yaw);
   sprayN++;
+  if(burst){
+    /* 撞石头：从撞击点朝外掀一大把。hitX/hitZ 是「石头指向人」的归一化方向（调用处 :1585 算好的），
+       雪沿这个方向甩 ⇒ 看得出是被什么东西弹开的，而不是板底下无故冒烟。
+       这一路可以比压板那一路大得多：它只持续 0.55 秒、一次性的，不会像连续雪雾那样越堆越厚糊住镜头。
+       设计方 2026-12-09 提「滑雪还有雪被撞飞的特效」——原来这一下只有 7 个半径 0.24 的小球，
+       峰值透明度 0.40，在雪坡上基本看不见（前两版太大被调小过，见下面那段注释，这次只加强撞击这一路）。 */
+    const hx=hitX||0, hz=hitZ||1;
+    for(let i=0;i<18 && st.spray.length<SPRAY_CAP;i++){
+      const side=sjit(i*3), up=sjit(i*3+1), sp=5.5+Math.abs(sjit(i*5))*4.5;
+      /* 主方向再往两侧散开一点，否则 18 个粒子沿同一条线飞，看着像一根白棍子 */
+      const ox=hx-hz*side*0.75, oz=hz+hx*side*0.75;
+      st.spray.push({ x:st.pos[0]-hx*1.4, y:st.pos[1]-1.0, z:st.pos[2]-hz*1.4,
+        vx:ox*sp*0.55, vy:3.4+up*1.8, vz:oz*sp*0.55,
+        r:0.50+Math.abs(sjit(i*7))*0.35, life:0.55, life0:0.55 });
+    }
+  } else {
   /* 第一版雾团太大（半径 0.8 起、每秒再涨 3.2、生在身后 2.4 米、还每秒往身后推 1.4）：机位在板后 8 米多，
      等于一团团白球越堆越厚地糊在镜头与板之间 —— 第一、二版截图里人和板都被埋在一圈白光里。
      现在按"压板时板刃外侧掀起来的一小把雪"来写：生在板的中段偏前、只往两侧和上方甩，
-     几乎不往身后走（往后那一项从 1.4 降到 0.2），半径 0.24 起每秒只涨 0.9，寿命 0.4 秒、上限 26 个。
-     雾是"我真的在雪上刻过去"的证据，不能变成一堵墙。 */
-  const n = burst? 7 : Math.min(2, (Math.abs(rollCmd)>0.2? 2:1) * (v>16? 1:1));
-  for(let i=0;i<n && st.spray.length<26;i++){
+     几乎不往身后走（往后那一项从 1.4 降到 0.2），半径 0.24 起每秒只涨 0.9，寿命 0.4 秒。
+     雾是"我真的在雪上刻过去"的证据，不能变成一堵墙。这一路的数与它的上限 2026-12-09 都没动。 */
+  const n = Math.min(2, (Math.abs(rollCmd)>0.2? 2:1) * (v>16? 1:1));
+  for(let i=0;i<n && st.spray.length<SPRAY_CARVE;i++){
     const side=sjit(i*3), fwd=-0.3+sjit(i*3+1)*0.4;      /* fwd 负数 = 比板中心稍微靠前一点 */
     st.spray.push({ x:st.pos[0]+sy*fwd+cz*side*1.2, y:st.pos[1]-1.0, z:st.pos[2]+cz*fwd-sy*side*1.2,
       vx:cz*side*3.8 - sy*0.2, vy:1.8+sjit(i*3+2)*1.2, vz:-sy*side*3.8 - cz*0.2,
-      r:0.24+Math.abs(sjit(i*5))*0.18, life:0.40 });
+      r:0.24+Math.abs(sjit(i*5))*0.18, life:0.40, life0:0.40 });
+  }
   }
   for(let i=st.spray.length-1;i>=0;i--){
     const s=st.spray[i]; s.life-=dt;
@@ -1539,7 +1585,9 @@ function skiStep(dt,t){
     if(d<need){
       const k=(need-d+0.4)/(d||1);
       if(d<0.4){ st.pos[0]+=need; } else { st.pos[0]+=dxr*k; st.pos[2]+=dzr*k; }
-      if(st.brush<=0){ st.brush=0.8; st.skiV*=0.55; skiSpray(dt,1);
+      if(st.brush<=0){ st.brush=0.8; st.skiV*=0.55;
+        /* 把「石头指向人」的方向交给雪雾，雪沿这个方向掀 ⇒ 看得出是被弹开的，不是板底冒烟 */
+        skiSpray(dt, 1, d>0.001? dxr/d:0, d>0.001? dzr/d:1);
         if(st.tube && st.streak>0){ st.streak=0; toast('撞上石头 · 掉速 · 连击中断'); }
         else toast('撞上石头 · 掉速'); }
     }
@@ -2847,12 +2895,30 @@ function frame(now){
     /* 形态必须在屏幕上读得出来：玩家看不见自己换了形态，就不会去按那个键（真人试玩第一句反馈）。
        收翼 = 展向 1.1m 的一根针；开伞 = 展向 6.8m 的宽伞衣 + 头顶一面浅弧伞翼 + 两根伞绳。
        两套几何按 morphA 交叉淡入，不是缩放同一套 —— 第三人称里翼面本来只有几像素，缩放看不出来。 */
-    /* 人形主体：深色剪影挂在翼面下 0.85m —— 视频借鉴的第一件事，镜头里有一个"人"在飞 */
+    /* 人形主体：深色剪影挂在翼面下 0.85m —— 视频借鉴的第一件事，镜头里有一个"人"在飞。
+       画两遍：躯干+头一遍（矩阵一个字没动），四肢一遍（矩阵按形态与俯冲变）。
+       为什么这么拆：设计方 2026-12-09 提「飞翔中身体的变化也较少，身体展开、俯冲都会有身体的明显变化」。
+       原来一整块网格、收翼开伞同一个矩阵，人从头到尾一个姿势（见 pilotMesh 上面那段）。
+       四肢的顶点全部相对身体中心，所以两块共用同一个平移量、四肢就能相对躯干动 —— 屏幕上读得出
+       是"身体在动"而不是"人在漂"。两条驱动都是连续的，不是跳变：
+         · 展向 = 局部 X 缩放。modelMatrix(:579) 是「先局部缩放、再旋转、再平移」，
+           所以局部 X 正好是身体展向。开伞拉到 1.25（胳膊张到最开）、收翼压到 0.55（贴回身体两侧）。
+           没有形态开关的档（自由滑翔）morph 恒为 0，那里照旧按 1.00 = 原来那个张臂姿势，不缩水。
+         · 俯冲 = 四肢的俯仰角再往下压 diveK*0.40，同时前后拉长 1.30、上下收 0.12、展向再收 0.22
+           ⇒ 四肢向后扫、贴身成一线。diveK 是相机本来就在算的下沉率系数（:2595），不新造数、不进物理。
+       非等比缩放会让四肢的法线略歪：这块是亮天空下的深色剪影，读的是轮廓不是明暗，可以接受。 */
+    const bx=st.pos[0]-u[0]*0.85, by=st.pos[1]-u[1]*0.85, bz=st.pos[2]-u[2]*0.85;
+    const pSpread=(st.modeFeature? 0.55+0.70*st.morphA : 1)-0.22*diveK;
+    const pStretch=1+0.30*diveK;
     gl.uniform1f(uP.alpha,1);
     gl.uniform3fv(uP.color, st.unlock? [0.22,0.44,0.54] : [0.15,0.17,0.23]);
     gl.uniformMatrix4fv(uP.model,false,new Float32Array(
-      modelMatrix(st.pos[0]-u[0]*0.85, st.pos[1]-u[1]*0.85, st.pos[2]-u[2]*0.85, 1.15,1.15,1.15, st.yaw,st.pitch,st.roll)));
-    gl.bindVertexArray(pilotMesh.vao); gl.drawElements(gl.TRIANGLES,pilotMesh.count,gl.UNSIGNED_SHORT,0);
+      modelMatrix(bx,by,bz, 1.15,1.15,1.15, st.yaw,st.pitch,st.roll)));
+    gl.bindVertexArray(pilotTorso.vao); gl.drawElements(gl.TRIANGLES,pilotTorso.count,gl.UNSIGNED_SHORT,0);
+    gl.uniformMatrix4fv(uP.model,false,new Float32Array(
+      modelMatrix(bx,by,bz, 1.15*pSpread, 1.15*(1-0.12*diveK), 1.15*pStretch,
+        st.yaw, st.pitch-0.40*diveK, st.roll)));
+    gl.bindVertexArray(pilotLimbs.vao); gl.drawElements(gl.TRIANGLES,pilotLimbs.count,gl.UNSIGNED_SHORT,0);
     const m2=modelMatrix(st.pos[0],st.pos[1],st.pos[2],1,1,1,st.yaw,st.pitch,st.roll);
     const fw=[m2[8],m2[9],m2[10]], uw=[m2[4],m2[5],m2[6]];
     const px=st.pos[0]-u[0]*wo, py=st.pos[1]-u[1]*wo, pz=st.pos[2]-u[2]*wo;
@@ -2938,9 +3004,10 @@ function frame(now){
     }
     gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(uP.alpha,1);
   }
-  /* 雪雾（滑雪关）：压板转向、撞石头各甩一小把，这是"我真的在雪上刻过去"的屏幕上唯一证据。
+  /* 雪雾（滑雪关）：压板转向甩一小把、撞石头掀一大把，这是"我真的在雪上刻过去 / 我真的撞上了东西"的屏幕上唯一证据。
      用那圈低多边形球（puffMesh，云在用）当雾团，越活越大、越活越淡；不写深度，免得雾团互相切出硬边。
-     透明度按 0.40 秒的寿命算（跟 skiSpray 里的 life 同一个数），否则最后一帧会突然消失。 */
+     淡出按每个粒子自己的初始寿命 life0 算（压板 0.40 秒、撞石头 0.55 秒），否则寿命长的那一批
+     会一直顶着满透明度到最后一帧才突然消失。峰值透明度仍是 0.40 —— 这一条是前两版截图换来的：再高就糊镜头。 */
   if(skiLike() && st.spray.length){
     gl.useProgram(progProp);
     gl.uniformMatrix4fv(uP.proj,false,proj); gl.uniformMatrix4fv(uP.view,false,view);
@@ -2948,7 +3015,7 @@ function frame(now){
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     gl.uniform3fv(uP.color,[0.95,0.97,1.00]);
     for(const s of st.spray){
-      const k=Math.max(0,Math.min(1,s.life/0.40));
+      const k=Math.max(0,Math.min(1,s.life/(s.life0||0.40)));
       gl.uniform1f(uP.alpha, 0.40*k*k);
       gl.uniformMatrix4fv(uP.model,false,new Float32Array(modelMatrix(
         s.x,s.y,s.z, s.r,s.r*0.8,s.r, 0,0,0)));
