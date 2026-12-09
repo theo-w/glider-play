@@ -239,10 +239,11 @@ canvas#gl{touch-action:none}
     <li><b>这是一条雪坡赛道</b>：从山顶踩单板往下滑，坡上立着 <span id="kGates">10</span> 道<b>旗门</b>（两根杆 + 一条横幅）。屏幕上<b>亮起的那道</b>就是下一个目标，左上角写着它是<b>第几道</b>、还有多远、要往哪压板。滑过最后一道再往前 <span id="kPad">150</span> 米这一趟就收板结算。</li>
     <li><b>坡给你速度，你的板决定快慢</b>：不按键时大约 <b><span id="kCruise">27</span> m/s</b>。<b>蹲低 W</b> 把身子收成一条线 —— 更慢的空气阻力，能冲到 <b><span id="kTuck">34</span> m/s</b>；<b>后刃刹车 S</b> 把板横过来蹭雪，能压到 <b><span id="kBrake">13</span> m/s</b>；<b>边压板边刹更慢</b>（约 <span id="kBrake2">11</span> m/s）。<b>左右压板本身也会掉速</b>（板越横越刮雪），走之字比直冲慢，这是唯一的代价。</li>
     <li><b>宽门要冲、窄门要刹</b>：宽门（<span id="kRing">32</span> 米）要板速 <b><span id="kFastMin">27</span> m/s 以上</b>穿过去才有 <span id="kFastX">1.6</span>×；窄门（<span id="kNarrow">20</span> 米）只有刹到 <b><span id="kSlowMax">13</span> m/s 以内</b>才塞得进，才有 <span id="kSlowX">1.8</span>×。HUD 那条<b>速度带</b>告诉你现在踩在哪一段。</li>
-    <li><b>撞上石头只掉速，不会死</b>：坡上散着 <span id="kBould">90</span> 来块巨石，撞一下板速砍掉一半、连击断掉，人只是被弹开 —— 这一关没有"摔死"，只有"慢下来"。</li>
+    <li><b>撞上石头只掉速，不会死</b>：坡上散着 <span id="kBould">40</span> 来块巨石，撞一下板速砍掉一半、连击断掉，人只是被弹开 —— 这一关没有"摔死"，只有"慢下来"。</li>
+    <li><b>空格起跳</b>：约 <b>2.9</b> 米高、滞空 <b>1.5</b> 秒 —— 巨石有 9~16 米高，<b>跳不过去</b>，跳跃不是躲石头用的。空中板不刮雪，所以<b>不吃坡给的加速、也不吃板阻</b>（板速保持不变），代价是<b>空中转向变钝</b>（约打三折）+ 落地按落地轻重扣板速（最多 <b>10</b>%）。旗门照旧按三维距离判，但这点高度差不到门半径（10 米），所以跳起来照样算穿过。</li>
     <li><b>时间在倒数</b>：开局 <span id="kClock">14</span> 秒，穿一道续 <span id="kBonus">4.5</span> 秒，最多存 <span id="kClockMax">22</span> 秒。<b>连击满 <span id="kUnlock">10</span> 解锁雪板套装</b>（板面换色）；名次 D→S 和历史最佳记在这台设备上。</li>
   </ol></div>
-  <div class="meta">屏幕中心的圆点 = 你去的方向 · 青线连到下一道门 · 两道旗杆 = 一道门 · 压板会甩起雪雾 · 撞石头只掉速<br><div id="metaTouch" style="display:none"><b>触屏操作</b>：拖拽屏幕=转向/俯仰 · 底部按钮排（排不下会自动换行）：◀▶ 转向 · ▲▼ 俯仰 · <b>「改平」</b>输入归零 · <b>「倾」</b>陀螺仪转向（需系统浏览器打开）· <b>开伞/收翼</b>换形态 · <b>「落地」</b>把高度兑成分数（可兑现时按钮会变橙）· 右下 <b>AI 辅飞</b>松手自动修航线 · 右上 🔊 音效开关 · 左上 ? 随时看帮助</div><div id="metaDesk"><b>键盘操作</b>：W/S 俯仰 · A/D 滚转 · <b>空格 改平归零</b> · E 着陆模式（自动改平 · 仍可转向）· <b>F 开伞/收翼（形态档才有）</b> · R 重来 · 左上 ? 随时看帮助</div></div>
+  <div class="meta">屏幕中心的圆点 = 你去的方向 · 青线连到下一道门 · 两道旗杆 = 一道门 · 压板会甩起雪雾 · 撞石头只掉速<br><div id="metaTouch" style="display:none"><b>触屏操作</b>：拖拽屏幕=转向/俯仰 · 底部按钮排（排不下会自动换行）：◀▶ 转向 · ▲▼ 俯仰 · <b>「改平」</b>输入归零 · <b>「跳」</b>起跳（滑雪关才有）· <b>「倾」</b>陀螺仪转向（需系统浏览器打开）· <b>开伞/收翼</b>换形态 · <b>「落地」</b>把高度兑成分数（可兑现时按钮会变橙）· 右下 <b>AI 辅飞</b>松手自动修航线 · 右上 🔊 音效开关 · 左上 ? 随时看帮助</div><div id="metaDesk"><b>键盘操作</b>：W/S 俯仰 · A/D 滚转 · <b>空格 改平归零（滑雪关 = 起跳）</b> · E 着陆模式（自动改平 · 仍可转向）· <b>F 开伞/收翼（形态档才有）</b> · C 换视角（第三人称/第一人称/翼尖）· R 重来 · 左上 ? 随时看帮助</div></div>
   </div>
   <button class="go" id="btnStart">开始飞翔</button>
 </div></div>
@@ -263,7 +264,7 @@ canvas#gl{touch-action:none}
 </div></div>
 
 <div id="touch">
-  <button data-k="a">◀</button><button data-k="w">▲</button><button data-k="s">▼</button><button data-k="d">▶</button><button data-k="gyro" id="btnGyro">倾</button><button data-k="level">改平</button><button data-k="f" id="btnMorph" style="display:none">开伞</button><button data-k="e">落地</button>
+  <button data-k="a">◀</button><button data-k="w">▲</button><button data-k="s">▼</button><button data-k="d">▶</button><button data-k="gyro" id="btnGyro">倾</button><button data-k="level">改平</button><button data-k="jump" id="btnJump" style="display:none">跳</button><button data-k="f" id="btnMorph" style="display:none">开伞</button><button data-k="e">落地</button>
 </div>
 
 <div id="modal"><div class="box">
@@ -334,7 +335,16 @@ if(activeVar==='flow' && LVLIDX<0) levelFilter=3;   /* ADR 0015：垂直感=近�
 const DEBUG=PARAMS.get('debug')==='1';
 const CAMQ2=PARAMS.get('view')||PARAMS.get('cam');
 if(CAMQ2==='tp'||CAMQ2==='fp'||CAMQ2==='wing') CAMOVERRIDE=CAMQ2;   /* 强制视角，不参与随机分组 */
-CAM_TUNABLE=DEBUG;   /* 只有 ?debug=1 才能按 C 换视角 */
+/* 「视角」这一行只在玩家真的换得动的时候露出来（2026-12-09 加）：C 键放开之后它有了内容可看，
+   但主持人用 ?view= / ?cam= 强制分配时仍然藏起来 —— 否则盲测分组会从这一行漏出去
+   （README「组别不可见（含视角行与气流行）」那一条）。 */
+const viewRowEl=document.getElementById('viewRow');
+if(viewRowEl) viewRowEl.style.display = CAMOVERRIDE? 'none' : '';
+/* 投放版放开 C（2026-12-09 改，原值是 `CAM_TUNABLE=DEBUG`）：原来只有 ?debug=1 才能换视角，
+   理由是 ADR 0005 第 7 条「锁视角免得污染随机分组」，但同一份 ADR 的未解决段自己记着真人样本 n=0 ——
+   三档视角从来没真测过，锁着的代价是玩家连试都试不到。默认档位照旧是第三人称（tp），
+   要跑视角对照仍然用 ?view= / ?cam= 强制分配（下面那两行没动），归因轮不受影响。
+   放开之后第一人称的眩晕与定向代价变成玩家自己承担的风险，仍未真人验证。 */
 let PID=PARAMS.get('p');
 if(!PID){ let s=''; try{ s=sessionStorage.getItem('glider_pid')||''; }catch(_){}
   if(!s){ s='dev'+Math.random().toString(36).slice(2,7); try{ sessionStorage.setItem('glider_pid',s); }catch(_){} }
@@ -791,6 +801,9 @@ const st = {
   modeFeature:0, morph:0, morphA:0, opens:0, tuckT:0, narrowHits:0, slowHits:0,
   tubeShape:'', fastHits:0, liftBase:null, liftMax:0, morphFlash:0, plunge:0, plungeT:0,
   skiV:0, skiDist:0, skiDrop0:null, skiDone:0, spray:[]   /* 滑雪关：板速 / 已滑距离 / 起点高度 / 雪雾 */
+  /* 滑雪关的跳跃（2026-12-09 加）：skiAir = 离雪面多高（0 = 贴着雪滑），skiVy = 垂直速度。
+     原来这一关根本没有垂直状态 —— pos[1] 每一拍直接写成分布、vel[1] 清零（见 skiStep 上面那段）。 */
+  , skiAir:0, skiVy:0, skiJumps:0
 };
 let cd0=0.05, kInd=0.055, airPrev=V_TRIM, airRate=0;
 function applyLevel(lv){
@@ -823,6 +836,7 @@ function applyLevel(lv){
   st.morph = 0; st.morphA = 0; st.opens = 0; st.tuckT = 0; st.narrowHits = 0; st.slowHits = 0;
   st.fastHits = 0; st.liftBase = null; st.liftMax = 0; st.morphFlash = 0;
   st.skiV = 0; st.skiDist = 0; st.skiDrop0 = null; st.skiDone = 0; st.spray = [];
+  st.skiAir = 0; st.skiVy = 0; st.skiJumps = 0;
 }
 /* 测量确定性（ADR 0011 复盘项）：出生态抖动原来是 Math.random()，而世界几何走 prand(seed) 固定值
    => 同一条赛道、同一份物理，在不同页面加载下能读出 4-8.5 口的差别（work/tuck-speed-sweep.json）。
@@ -1161,6 +1175,11 @@ const SKI={ GATES:10, RING:16, NARROW:{3:10,6:10,9:10}, NARROW_OFF:34, SPACING:1
   PER_GAP:4, BOULD:9,
   CLOCK:14, CLOCK_MAX:22, BONUS:4.5, UNLOCK:10,
   FAST_MIN:25, FAST_X:1.6, SLOW_MAX:14, SLOW_X:1.8, NARROW_BASE:90,
+  /* 跳跃（2026-12-09 加）：空格 = 起跳。JUMP_V 是起跳那一拍的垂直初速（米/秒），
+     JUMP_LOSS 是落地时按落地垂直速度扣掉的板速比例上限 —— 跳得越高落得越重、扣得越多，
+     所以跳跃不是白拿的：换掉的是这一段的速度与一段板况控制。
+     空中不吃坡给的加速、也不吃板阻（板不刮雪），skiV 保持不变。 */
+  JUMP_V:7.5, JUMP_LOSS:0.10,
   FINISH_PAD:150 };                          /* 过完最后一道门再滑这么多米就收这一趟 */
 /* 赛道的时限/口数口径抽成一个函数：竖管与闸门链共用同一条 HUD、同一条名次、同一段文案。 */
 function course(){ return st.tubeShape==='shaft'? SHAFT : (st.tubeShape==='ski'? SKI : (flowLike()? FLOW : (st.tubeShape==='dive'? DIVE : TUBE))); }
@@ -1523,11 +1542,14 @@ function skiSpray(dt, burst, hitX, hitZ){
        设计方 2026-12-09 提「滑雪还有雪被撞飞的特效」——原来这一下只有 7 个半径 0.24 的小球，
        峰值透明度 0.40，在雪坡上基本看不见（前两版太大被调小过，见下面那段注释，这次只加强撞击这一路）。 */
     const hx=hitX||0, hz=hitZ||1;
+    /* 生成点贴在雪面上，不是贴在人的脚下（2026-12-09 改）：原来写 st.pos[1]-1.0，
+       起跳之后那一句会在半空中冒雪 —— 雪是板刃从雪面上掀起来的，人飞多高它都在雪面上。 */
+    const gy=terrainH(st.pos[0],st.pos[2])+0.2;
     for(let i=0;i<18 && st.spray.length<SPRAY_CAP;i++){
       const side=sjit(i*3), up=sjit(i*3+1), sp=5.5+Math.abs(sjit(i*5))*4.5;
       /* 主方向再往两侧散开一点，否则 18 个粒子沿同一条线飞，看着像一根白棍子 */
       const ox=hx-hz*side*0.75, oz=hz+hx*side*0.75;
-      st.spray.push({ x:st.pos[0]-hx*1.4, y:st.pos[1]-1.0, z:st.pos[2]-hz*1.4,
+      st.spray.push({ x:st.pos[0]-hx*1.4, y:gy, z:st.pos[2]-hz*1.4,
         vx:ox*sp*0.55, vy:3.4+up*1.8, vz:oz*sp*0.55,
         r:0.50+Math.abs(sjit(i*7))*0.35, life:0.55, life0:0.55 });
     }
@@ -1538,9 +1560,10 @@ function skiSpray(dt, burst, hitX, hitZ){
      几乎不往身后走（往后那一项从 1.4 降到 0.2），半径 0.24 起每秒只涨 0.9，寿命 0.4 秒。
      雾是"我真的在雪上刻过去"的证据，不能变成一堵墙。这一路的数与它的上限 2026-12-09 都没动。 */
   const n = Math.min(2, (Math.abs(rollCmd)>0.2? 2:1) * (v>16? 1:1));
+  const cy=terrainH(st.pos[0],st.pos[2])+0.2;            /* 同上：雪雾生在雪面上，不跟着人飞起来 */
   for(let i=0;i<n && st.spray.length<SPRAY_CARVE;i++){
     const side=sjit(i*3), fwd=-0.3+sjit(i*3+1)*0.4;      /* fwd 负数 = 比板中心稍微靠前一点 */
-    st.spray.push({ x:st.pos[0]+sy*fwd+cz*side*1.2, y:st.pos[1]-1.0, z:st.pos[2]+cz*fwd-sy*side*1.2,
+    st.spray.push({ x:st.pos[0]+sy*fwd+cz*side*1.2, y:cy, z:st.pos[2]+cz*fwd-sy*side*1.2,
       vx:cz*side*3.8 - sy*0.2, vy:1.8+sjit(i*3+2)*1.2, vz:-sy*side*3.8 - cz*0.2,
       r:0.24+Math.abs(sjit(i*5))*0.18, life:0.40, life0:0.40 });
   }
@@ -1554,13 +1577,30 @@ function skiSpray(dt, burst, hitX, hitZ){
 /* 滑雪积分（第二个项目 S1）：没有升力也没有阻力系数，只有"坡给你多少、板吃掉多少"。
    加速度的坡向分量直接问 terrainH 要梯度（差分），所以横着切出去自然变慢、
    冲到更陡的地方自然变快，不用额外写规则；道外起肩也一样自动生效。
-   垂直方向不做自由落体：板贴在雪面上，pos[1] 跟着地形走 ⇒ vel[1]=0 ⇒
-   后面那句 st.sink=-st.vel[1] 读到 0，镜头的俯冲构图（diveK）不会被误触发。 */
+   贴地时垂直方向不做自由落体：板贴在雪面上，pos[1] 跟着地形走 ⇒ vel[1]=0 ⇒
+   后面那句 st.sink=-st.vel[1] 读到 0，镜头的俯冲构图（diveK）不会被误触发。
+   只有起跳那一小段例外（见下面 skiAir 那一段）：空中吃自由落体、落地那一拍收回贴地口径。 */
 function skiStep(dt,t){
   const e=6;
   const gx=(terrainH(st.pos[0]+e,st.pos[2])-terrainH(st.pos[0]-e,st.pos[2]))/(2*e);
   const gz=(terrainH(st.pos[0],st.pos[2]+e)-terrainH(st.pos[0],st.pos[2]-e))/(2*e);
   const sy=Math.sin(st.yaw), cz=Math.cos(st.yaw);
+  /* 跳跃（2026-12-09 加，设计方提「滑雪的跳跃也没有」）：空中那一小段不吃坡给的加速、
+     也不吃板阻（板不刮雪），所以 skiV 全程不变 —— 换掉的只是这一段的方向控制与落地那一下的板速。
+     重力用飞行那条同一个常量 G（:756），不新造数；落地判据是"这一拍掉回雪面以下"。 */
+  if(st.skiAir>0 || st.skiVy>0){
+    st.skiVy -= G*dt;
+    st.skiAir += st.skiVy*dt;
+    if(st.skiAir<=0){
+      /* 落地：按落地垂直速度扣一点板速（跳得越高落得越重），甩一把雪，清掉撞石头的冷却
+         （否则落地那一下会连着撞两块石头、扣两次速）。 */
+      const impact = Math.min(1, Math.abs(st.skiVy)/SKI.JUMP_V);
+      st.skiV = Math.max(SKI.VMIN, st.skiV*(1 - SKI.JUMP_LOSS*impact));
+      st.skiAir = 0; st.skiVy = 0; st.brush = 0;
+      skiSpray(dt, 1, 0, 1);
+      toast('落地 · 板速 -'+Math.round(SKI.JUMP_LOSS*impact*100)+'%');
+    }
+  } else {
   const gAlong = -(gx*sy + gz*cz);            /* 正数 = 这一拍在加速 */
   /* 三种板况：W 蹲低前刃（阻力减半 · 冲）、S 后刃刹（阻力×3 · 才刹得进窄门）、
      平时压板转向本身就磨速度 ⇒「直线冲」与「贴门走」是一对取舍。 */
@@ -1569,16 +1609,26 @@ function skiStep(dt,t){
   else if(pitchCmd<-0.3) dx *= SKI.BRAKE_X;
   const acc = 9.8*gAlong*SKI.GRAB - dx*st.skiV*st.skiV;
   st.skiV = Math.max(SKI.VMIN, Math.min(SKI.VMAX, st.skiV + acc*dt));
+  }
   /* 转向：越快越转不动，下限 YRMIN 保证最慢时还掉得过头。符号与俯冲井同一处口径：
-     A 键 rollCmd=-1 是左转，所以这里要减（写成加就是"按左往右转"，那一版被真人试玩抓过）。 */
-  const YR = Math.max(SKI.YRMIN, SKI.YR0 - SKI.YRK*st.skiV);
+     A 键 rollCmd=-1 是左转，所以这里要减（写成加就是"按左往右转"，那一版被真人试玩抓过）。
+     空中转向乘 0.35：人在空中板不咬雪，转向应该明显变钝，否则跳跃等于白拿一个机动。 */
+  const YR = Math.max(SKI.YRMIN, SKI.YR0 - SKI.YRK*st.skiV) * (st.skiAir>0? 0.35 : 1);
   st.yaw -= rollCmd*YR*dt;
   st.pos[0]+=sy*st.skiV*dt; st.pos[2]+=cz*st.skiV*dt;
-  st.pos[1]=terrainH(st.pos[0],st.pos[2])+SKI.RIDER_H;
-  st.vel[0]=sy*st.skiV; st.vel[1]=0; st.vel[2]=cz*st.skiV;
+  /* 雪面高度采在位移**之后**（与改动前逐字同一个位置）：采在之前会让 pos[1] 晚一拍贴着雪面，
+     贴地口径就不再与改动前逐字相同了。 */
+  st.pos[1]=terrainH(st.pos[0],st.pos[2]) + SKI.RIDER_H + st.skiAir;
+  st.vel[0]=sy*st.skiV; st.vel[1]=st.skiVy; st.vel[2]=cz*st.skiV;
   st.skiDist += st.skiV*dt;
   /* 撞石头：只掉速、不判死（与滑翔那条同一个口径 —— 死了就把成绩交给地形运气）。
-     雪面上的人贴地，所以这里不比高度，只比水平距离。 */
+     雪面上的人贴地，所以这里不比高度，只比水平距离 —— 跳跃也不改变这一点：
+     巨石 base = 脚下地形 −3、h = 9~16 米 ⇒ 石头顶在雪面以上 6~13 米，
+     而起跳最高点只有 2.87 米（JUMP_V 7.5、G 9.81），人从来到不了石头顶上面，
+     所以"飞过去就不撞"这条判定在这套常量下永远触发不了。
+     ⚠ 2026-12-09 曾经加过这条高度判定（还配了一段注释说 ski-feel 撞石头数因此从 5 变 3），
+     两处都不成立：那条分支一次也没执行过，读数变化另有原因（穿门那一支，已收回）。别照那段注释行事。
+     哪一天 JUMP_V 调到能翻过巨石，再把这条高度判定加回来。 */
   st.brush=Math.max(0,st.brush-dt);
   for(const r of st.rocks){
     const dxr=st.pos[0]-r.x, dzr=st.pos[2]-r.z, d=Math.hypot(dxr,dzr), need=r.rad+1.2;
@@ -1592,14 +1642,25 @@ function skiStep(dt,t){
         else toast('撞上石头 · 掉速'); }
     }
   }
-  st.pitch += (-12*G2R - st.pitch)*Math.min(1,dt/0.25);
+  st.pitch += ((st.skiAir>0? -26*G2R : -12*G2R) - st.pitch)*Math.min(1,dt/0.25);
   st.rollS += (rollCmd*0.42 - st.rollS)*Math.min(1,dt/0.22);
   st.roll = st.rollS;
   st.att=0; st.stalled=false; st.aoa=0; st.cl=0; st.ld=0;
-  st.air = st.skiV; st.sink = 0;
-  skiSpray(dt,0);
+  /* 空中那一小段让 sink 读到真实下沉：镜头的俯冲构图与风线层都挂在 sink 上，
+     读 0 的话起跳在画面上毫无反馈。落地那一拍立刻回 0，diveK 的门槛是 5，跳这点高度够不到。 */
+  st.air = st.skiV; st.sink = st.skiAir>0? -st.skiVy : 0;
+  if(st.skiAir<=0) skiSpray(dt,0);
   /* 滑完最后一道门再往前一段就收这一趟：不做"飞出去撞山"这种收法。 */
   if(!st.skiDone && st.pos[2] > st.skiEnd){ st.skiDone=1; endSession(true, 'finish'); }
+}
+/* 起跳（空格 / 触屏「跳」）：只在滑雪关、只在贴地时生效。
+   空格原来在这一关是"改平归零"，但滑雪关本来就没有改平那一层（人一直贴地、按 E 什么也不会发生，
+   见 :1961 附近那段），所以把空格让给跳跃是净增量，不抢走任何东西。 */
+function skiJump(){
+  if(!skiLike() || !st.alive){ return; }
+  if(st.skiAir>0 || st.skiVy>0){ toast('空中 · 不能再跳'); return; }
+  st.skiVy = SKI.JUMP_V; st.skiAir = 0.01; st.skiJumps++;
+  toast('起跳 · 空中转向变钝');
 }
 function step(dt,t){
   const m=modelMatrix(st.pos[0],st.pos[1],st.pos[2],1,1,1,st.yaw,st.pitch,st.roll);
@@ -1804,6 +1865,12 @@ function step(dt,t){
       nx=Math.sin(az); nz=Math.cos(az);
       s0=(p0x-r.x)*nx+(p0z-r.z)*nz; s1=(st.pos[0]-r.x)*nx+(st.pos[2]-r.z)*nz;
       const dx0=st.pos[0]-r.x, dy0=st.pos[1]-r.y, dz0=st.pos[2]-r.z;
+      /* 跳跃**不需要**改这一支（2026-12-09 查清并收回）：门心高 terrainH+RIDER_H+0.5 = 雪面+1.6 米、
+         半径 10（窄）~16（宽）米，而起跳最高点只把人抬 2.87 米（JUMP_V 7.5、G 9.81），
+         那一刻离门心只有 2.4 米 ⇒ 三维距离仍然小于半径，判得中。
+         ⚠ 曾经把滑雪关这一支改成"只比水平距离"，理由是"跳起来会从门圈上方飞出去"—— 那个前提是错的。
+         改完 ski-feel 的仿真真人几趟读数全变了（撞石头 5→3、滑了 1130→1150、窄门刹到了 0/3→1/3），
+         那是改坏了判定不是修好玩法，已收回原样。 */
       if((s0<0)!==(s1<0)){
         const k=s0/(s0-s1);
         perp=Math.hypot(p0x+(st.pos[0]-p0x)*k-r.x, p0y+(st.pos[1]-p0y)*k-r.y, p0z+(st.pos[2]-p0z)*k-r.z);
@@ -2168,7 +2235,9 @@ addEventListener('keydown',e=>{
      几乎每次落地都判坠地，"高度兑现"这条机制等于没有。
      推杆（S）也能取消，避免按错之后被锁在抬头姿态里。 */
   if(e.code==='KeyE'){ flareToggle(); }
-  if(e.code==='Space'){ e.preventDefault(); markInput(); levelOut(); }
+  /* 空格：滑雪关 = 起跳（雪上本来没有"改平"这层，见 levelOut 上面的注释，所以是净增量、不抢东西），
+     其余档照旧 = 改平归零。 */
+  if(e.code==='Space'){ e.preventDefault(); markInput(); if(skiLike()) skiJump(); else levelOut(); }
   if(e.code==='KeyF'){ morphToggle(); }
   if(e.code==='KeyT'){ assistToggle(); }
   if(e.code==='KeyR' && st.alive){ toast('会话重启'); newSession(); }
@@ -2192,6 +2261,7 @@ document.querySelectorAll('#touch button').forEach(b=>{
   b.addEventListener('pointerdown',e=>{ e.preventDefault();
     if(k==='e'){ flareToggle(); }
     else if(k==='level'){ levelOut(); } else if(k==='f'){ morphToggle(); }
+    else if(k==='jump'){ skiJump(); return; }   /* 与空格同一件事；不用它当方向键，所以 pointerup 不必清 */
     else if(k==='gyro'){ gyroToggle(b); return; }
     else keys[k]=true; markInput(); });
   b.addEventListener('pointerup',()=>{ keys[k]=false; });
@@ -2312,7 +2382,8 @@ function newSession(){
   /* 滑雪关出生态：不做散布 —— 撒在 ±18 米里可能正好撒进石头或撒出道外，
      开局第一下就该是"站在坡顶、板头对着第一道门"。给一个起步板速，别从 0 开始磨。 */
   if(skiLike()){ st.pos=[s0.x, s0.y, s0.z]; st.yaw=s0.yaw;
-    st.skiV=16; st.skiDrop0=s0.y; st.vel=[Math.sin(s0.yaw)*16, 0, Math.cos(s0.yaw)*16]; }
+    st.skiV=16; st.skiDrop0=s0.y; st.skiAir=0; st.skiVy=0; st.skiJumps=0;
+    st.vel=[Math.sin(s0.yaw)*16, 0, Math.cos(s0.yaw)*16]; }
   st.pitch=0; st.roll=0; st.att=0; st.rollS=0; st.pitchVel=0; st.score=0; st.ringHits=0; gyro.used=false;
   st.thermalTime=0; st.thermalSeen=false; st.firstThermal=null; st.thermalEntries=0; st.wasInside=false;
   st.peak=0; st.sink=0; st.alive=true; st.brush=0; st.grazes=0; flare=0; st.flareAgl=0; st.commitArmed=0; aglBand=1e9;
@@ -2400,7 +2471,9 @@ function endSession(gentle, reason){
   /* 滑雪关的两个专属读数：这一趟滑了多远、掉了多高。没有这两个数，
      "飞得远不快"和"滑得远不快"在数据里长得一模一样。 */
   current.skiDist=skiLike()? Math.round(st.skiDist||0) : null;
-  current.skiDrop=skiLike()? Math.round((st.skiDrop0!=null? st.skiDrop0 : 0) - st.pos[1]) : null;
+  /* 掉了多少 = 起点高度 − **雪面**高度，不是起点 − 人的高度（2026-12-09 改）：
+     跳跃会把人的高度顶起来十几米，照旧口径会让"已掉落差"在起跳那一刻突然变小、落地又跳回来。 */
+  current.skiDrop=skiLike()? Math.round((st.skiDrop0!=null? st.skiDrop0 : 0) - (terrainH(st.pos[0],st.pos[2])+SKI.RIDER_H)) : null;
   /* 形态的行为侧读数：开过几次伞、有多少秒是收翼着的、窄口里慢速穿了几次。
      没有这三个数，下一轮就只能拿"重开率"猜形态有没有被用起来。 */
   current.opens=st.modeFeature? st.opens : 0;
@@ -2896,7 +2969,7 @@ function frame(now){
        收翼 = 展向 1.1m 的一根针；开伞 = 展向 6.8m 的宽伞衣 + 头顶一面浅弧伞翼 + 两根伞绳。
        两套几何按 morphA 交叉淡入，不是缩放同一套 —— 第三人称里翼面本来只有几像素，缩放看不出来。 */
     /* 人形主体：深色剪影挂在翼面下 0.85m —— 视频借鉴的第一件事，镜头里有一个"人"在飞。
-       画两遍：躯干+头一遍（矩阵一个字没动），四肢一遍（矩阵按形态与俯冲变）。
+       画两遍：躯干+头一遍，四肢一遍（矩阵按形态与俯冲变）。
        为什么这么拆：设计方 2026-12-09 提「飞翔中身体的变化也较少，身体展开、俯冲都会有身体的明显变化」。
        原来一整块网格、收翼开伞同一个矩阵，人从头到尾一个姿势（见 pilotMesh 上面那段）。
        四肢的顶点全部相对身体中心，所以两块共用同一个平移量、四肢就能相对躯干动 —— 屏幕上读得出
@@ -2904,16 +2977,21 @@ function frame(now){
          · 展向 = 局部 X 缩放。modelMatrix(:579) 是「先局部缩放、再旋转、再平移」，
            所以局部 X 正好是身体展向。开伞拉到 1.25（胳膊张到最开）、收翼压到 0.55（贴回身体两侧）。
            没有形态开关的档（自由滑翔）morph 恒为 0，那里照旧按 1.00 = 原来那个张臂姿势，不缩水。
-         · 俯冲 = 四肢的俯仰角再往下压 diveK*0.40，同时前后拉长 1.30、上下收 0.12、展向再收 0.22
-           ⇒ 四肢向后扫、贴身成一线。diveK 是相机本来就在算的下沉率系数（:2595），不新造数、不进物理。
+         · 俯冲 = 躯干与四肢**同一个**俯仰角往下压 diveK*0.40（约 23 度），同时前后拉长 1.30、
+           上下收、展向收 0.30 ⇒ 整个人朝下压成一线。diveK 是相机本来就在算的下沉率系数（:2680），
+           不新造数、不进物理。
+           躯干原来一个字都没动（只有四肢转）—— 那是设计方 2026-12-09 说的「俯冲的表现还是很难看出」
+           的直接原因：身子还平着、手脚在扭，读起来像抽搐不像俯冲；加上人在屏幕上只有二三十像素高，
+           单个关节转 23 度根本看不见，所以躯干跟四肢必须一起动、翼面也要跟着收窄（见下面 wsd）。
        非等比缩放会让四肢的法线略歪：这块是亮天空下的深色剪影，读的是轮廓不是明暗，可以接受。 */
     const bx=st.pos[0]-u[0]*0.85, by=st.pos[1]-u[1]*0.85, bz=st.pos[2]-u[2]*0.85;
-    const pSpread=(st.modeFeature? 0.55+0.70*st.morphA : 1)-0.22*diveK;
+    const pSpread=(st.modeFeature? 0.55+0.70*st.morphA : 1)-0.30*diveK;
     const pStretch=1+0.30*diveK;
     gl.uniform1f(uP.alpha,1);
     gl.uniform3fv(uP.color, st.unlock? [0.22,0.44,0.54] : [0.15,0.17,0.23]);
     gl.uniformMatrix4fv(uP.model,false,new Float32Array(
-      modelMatrix(bx,by,bz, 1.15,1.15,1.15, st.yaw,st.pitch,st.roll)));
+      modelMatrix(bx,by,bz, 1.15*(1-0.10*diveK), 1.15*(1-0.10*diveK), 1.15*(1+0.10*diveK),
+        st.yaw, st.pitch-0.40*diveK, st.roll)));
     gl.bindVertexArray(pilotTorso.vao); gl.drawElements(gl.TRIANGLES,pilotTorso.count,gl.UNSIGNED_SHORT,0);
     gl.uniformMatrix4fv(uP.model,false,new Float32Array(
       modelMatrix(bx,by,bz, 1.15*pSpread, 1.15*(1-0.12*diveK), 1.15*pStretch,
@@ -2930,8 +3008,11 @@ function frame(now){
     if(kT>0.02){
       gl.uniform1f(uP.alpha, 0.92*kT);
       gl.uniform3fv(uP.color, colTuck);
+      /* 俯冲时收翼那张翼面跟着收窄（2026-12-09 加）：整个剪影一起变小，俯冲在屏幕上才读得出。
+         伞衣那张（下面 kC 那支）不动 —— 伞本来就该是张开的。 */
+      const wsd = ws*(1-0.16*diveK);
       gl.uniformMatrix4fv(uP.model,false,new Float32Array(
-        modelMatrix(px,py,pz, ws,ws,ws, st.yaw,st.pitch,st.roll)));
+        modelMatrix(px,py,pz, wsd,wsd,wsd, st.yaw,st.pitch,st.roll)));
       gl.bindVertexArray(wingTuck.vao); gl.drawElements(gl.TRIANGLES,wingTuck.count,gl.UNSIGNED_SHORT,0);
     }
     if(kC>0.02){
@@ -3096,7 +3177,8 @@ function frame(now){
       document.getElementById('hSpdLabel').textContent='板速';
       document.getElementById('hSpd').textContent=st.skiV.toFixed(1);
       document.getElementById('hSinkLabel').textContent='已掉落差';
-      const dr=Math.max(0,(st.skiDrop0!=null? st.skiDrop0 : st.pos[1]) - st.pos[1]);
+      /* 与 CSV 的 skiDrop 同一口径：按雪面高度算，跳跃不污染这个读数 */
+      const dr=Math.max(0,(st.skiDrop0!=null? st.skiDrop0 : st.pos[1]) - (terrainH(st.pos[0],st.pos[2])+SKI.RIDER_H));
       document.getElementById('hSink').textContent=dr.toFixed(0)+' m';
       document.getElementById('hSink').style.color='';
       document.getElementById('ldRow').style.display='none';
@@ -3177,6 +3259,10 @@ function frame(now){
       const bt=document.getElementById('btnMorph');
       if(bt){ bt.style.display = st.modeFeature? 'block':'none';
         bt.textContent = st.morph? '收翼' : '开伞'; } }
+    /* 「跳」按钮只在滑雪关露出来（2026-12-09 加）。放在 morphRow 那个判断外面：
+       滑雪关 morphRow 是隐藏的，塞在里面就永远不会显示。 */
+    const jb=document.getElementById('btnJump');
+    if(jb){ jb.style.display = skiLike()? 'block':'none'; }
     /* 落地 CTA：可兑现时让「落地」按钮呼吸橙。旧版指引只写"按 E"，
        触屏上底部按钮排又溢出屏幕 ⇒ 真人根本找不到落地入口（"无落地动作"的根因）。 */
     const landBtn=document.querySelector('#touch button[data-k="e"]');
@@ -3199,9 +3285,15 @@ function frame(now){
           ? (inSlow? '慢速带 · 窄口 ×'+FLOW.NARROW_X : (inFast? '冲刺带 · 宽口 ×'+FLOW.FAST_X : '中间带 · 没有加成'))
           : (inSlow? '慢速带 · 窄口 ×'+MODE.SLOW_X : '抢时间带 · 续时靠穿口'));
         hb.style.color = inSlow? '#9fd8e8' : (inFast? '#ffc98a' : '#c9d4c8'); } }
-    /* 风线层：空速的屏幕证据，开伞时稀一档（第四个证据之外再加一层体感） */
+    /* 风线层：空速的屏幕证据，开伞时稀一档（第四个证据之外再加一层体感）。
+       2026-12-09 加第二路来源：俯冲。原来只在赛道档（st.tube）按空速亮，而投放默认档是俯冲井、
+       st.tube 恒为 0 ⇒ 这一层从头到尾 0 条，玩家看不见"在冲"。改成两条来源取大：
+       赛道档按空速、俯冲时按 diveK（与相机、翼迹同一个系数，:2680，不新造数）。
+       滑雪关排除：那一档 st.sink 只在起跳那一小段非 0，亮起来读起来是"跳跃"不是"俯冲"。 */
     const wl=document.getElementById('windlines');
-    if(wl){ const fl = (st.tube && st.alive)? Math.max(0,Math.min(1,(st.air-15)/12)) : 0;
+    if(wl){ const tubeFl=(st.tube && st.alive)? Math.max(0,Math.min(1,(st.air-15)/12)) : 0;
+      const diveFl=(st.alive && !skiLike())? Math.max(0,Math.min(1,(st.sink-5)/8)) : 0;
+      const fl=Math.max(tubeFl, diveFl);
       wl.style.opacity = (fl*(st.modeFeature? (1-0.55*st.morphA) : 1)*0.85).toFixed(2); }
     const tg=mkTarget; mkAlign=0;
     const okLand=st.landReady && st.landReady.ok===1;
