@@ -1094,8 +1094,13 @@ const SHAFT={GATES:8, RING:16, NARROW:{2:12,4:12,6:10}, LAST_R:9, DROP:36, TOP:3
    「宽口冲 ×、窄口对正 ×」是同一个形状，只是把形态换成了刻雪的角度。
    配平速度 = sqrt(9.8 × sin坡角 × GRAB ÷ DRAG)，坡比 0.40 ⇒ sin≈0.371、沿坡加速度 3.64：
      不按键 ≈ 24 m/s、蹲低（DRAG×0.5）≈ 34（正好是 VMAX）、刹车（DRAG×3.4）≈ 13、
-     边压板边刹（DRAG×1.55×3.4）≈ 10.5 ⇒ FAST_MIN 27 = 只有蹲低才够得到，
-     SLOW_MAX 13 = 窄门必须真的刹一下才穿得进。
+     边压板边刹（DRAG×1.55×3.4）≈ 10.5。
+   两个门槛原来定 27 / 13，正好压在这几个稳态数的缝上：27 卡在「蹲低同时转向 27.3」与
+   「不按键 24」之间（余量 0.3），13 压在「直线刹 13.04」上面 0.04 —— 实测后果是仿真真人
+   12 趟普通按法一次都没拿到宽门加成，窄门加成也基本全空（过门板速 宽 17~26 / 窄 11.5~17）。
+   现在挪到 25 / 14：宽门给「蹲低同时转向」留 2.3 的余量、松手滑行 24 还差一点（仍要蹲一下），
+   窄门直线刹 13.04 就够得着（仍要真的按 S，松手滑行 24 塞不进去）。两个都还是「要做一个动作」，
+   但不再是「差一点点就永远拿不到」。
    GRAB/DRAG 的比例定三档速度、GRAB 本身定"多久能加速上去"：第一版 GRAB 0.62 时
    从起步到巡航要十几秒，整条雪道大半都在低速段，所以抬到 1.00（比例不变）。 */
 const SKI={ GATES:10, RING:16, NARROW:{3:10,6:10,9:10}, NARROW_OFF:34, SPACING:110, Z0:-620,
@@ -1110,7 +1115,7 @@ const SKI={ GATES:10, RING:16, NARROW:{3:10,6:10,9:10}, NARROW_OFF:34, SPACING:1
   GRAB:1.00, DRAG:0.0063, SCRUB:0.55, TUCK_X:0.5, BRAKE_X:3.4,
   PER_GAP:4, BOULD:9,
   CLOCK:14, CLOCK_MAX:22, BONUS:4.5, UNLOCK:10,
-  FAST_MIN:27, FAST_X:1.6, SLOW_MAX:13, SLOW_X:1.8, NARROW_BASE:90,
+  FAST_MIN:25, FAST_X:1.6, SLOW_MAX:14, SLOW_X:1.8, NARROW_BASE:90,
   FINISH_PAD:150 };                          /* 过完最后一道门再滑这么多米就收这一趟 */
 /* 赛道的时限/口数口径抽成一个函数：竖管与闸门链共用同一条 HUD、同一条名次、同一段文案。 */
 function course(){ return st.tubeShape==='shaft'? SHAFT : (st.tubeShape==='ski'? SKI : (flowLike()? FLOW : (st.tubeShape==='dive'? DIVE : TUBE))); }
@@ -1747,8 +1752,8 @@ function step(dt,t){
       let nx = r.narrow? TUBE.NARROW_X : 1, slowHit = 0, fastHit = 0, base = 50;
       const spd = skiLike()? st.skiV : (st.plunge? st.air : air);
       if(skiLike()){
-        /* 滑雪关沿用同一个形状，只把"形态"换成"板况"：宽门要敢冲（≥27 m/s 才 ×1.6），
-           窄门要肯刹（≤13 m/s 才 ×1.8、基距 90 分）。奖励不挂在按键上，挂在穿过去那一刻的板速上。 */
+        /* 滑雪关沿用同一个形状，只把"形态"换成"板况"：宽门要敢冲（≥25 m/s 才 ×1.6），
+           窄门要肯刹（≤14 m/s 才 ×1.8、基距 90 分）。奖励不挂在按键上，挂在穿过去那一刻的板速上。 */
         base = r.narrow? course().NARROW_BASE : 50;
         if(r.wide){ fastHit = spd>=course().FAST_MIN? 1:0; nx = fastHit? course().FAST_X : 1;
           if(fastHit) st.fastHits++; }
@@ -3193,7 +3198,7 @@ function introCopy(){ const tube=!!st.tube, flow=flowLike(), dive=st.tubeShape==
     set('kGates',SKI.GATES); set('kPad',SKI.FINISH_PAD);
     set('kCruise',Math.round(Math.sqrt(9.8*Math.sin(Math.atan(-SKI.GRADE))*SKI.GRAB/(SKI.DRAG))));
     /* 两个刹车读数分开写：单纯按 S 是 DRAG×BRAKE_X，边压板边刹还要乘上刮雪的 (1+SCRUB)。
-       第一版只写后者（11），可第 3 条又说窄门要刹到 13 以内 —— 玩家会以为自相矛盾。 */
+       第一版只写后者（11），可第 3 条又说窄门要刹到门槛以内 —— 玩家会以为自相矛盾。 */
     set('kTuck',SKI.VMAX);
     set('kBrake',Math.round(Math.sqrt(9.8*Math.sin(Math.atan(-SKI.GRADE))*SKI.GRAB/(SKI.DRAG*SKI.BRAKE_X))));
     set('kBrake2',Math.round(Math.sqrt(9.8*Math.sin(Math.atan(-SKI.GRADE))*SKI.GRAB/(SKI.DRAG*(1+SKI.SCRUB*0.6)*SKI.BRAKE_X))));
