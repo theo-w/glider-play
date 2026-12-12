@@ -86,6 +86,16 @@ html,body{margin:0;height:100%;background:#0b1418;color:var(--paper);
   font-size:12.5px;letter-spacing:.18em;color:#ffe1bd;text-shadow:0 2px 10px #000;opacity:0;transition:opacity .2s}
 #bar{position:fixed;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.12)}
 #barfill{height:100%;width:0%;background:var(--amber)}
+/* 完美落地进度条（2026-12-12 加）：地形抛的大跳下降段亮，条进金色区按空格锁定完美落地 */
+#perfectBar{position:fixed;left:50%;top:15%;transform:translateX(-50%);pointer-events:none;z-index:6;
+  display:none;flex-direction:column;align-items:center;gap:5px}
+#perfectTxt{font-size:13px;color:#ffe6c2;letter-spacing:.04em;text-shadow:0 1px 4px rgba(0,0,0,.7)}
+#perfectTrack{position:relative;width:min(46vw,420px);height:13px;background:rgba(0,0,0,.5);
+  border:1px solid rgba(244,239,230,.35);border-radius:7px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.45)}
+/* 金色区 = 进度条最后 30%（宽 = 1−PERFECT_AT，JS 每帧按 SKI.PERFECT_AT 刷新），叠在填充条上面才看得见 */
+#perfectZone{position:absolute;right:0;top:0;height:100%;width:30%;background:rgba(255,196,92,.30);
+  border-left:2px solid rgba(255,210,110,.85)}
+#perfectFill{position:absolute;left:0;top:0;height:100%;width:0%;background:linear-gradient(90deg,#5fb8c2,#8fe0c0)}
 #panel{position:fixed;top:16px;right:16px;width:300px;pointer-events:auto;
   background:rgba(9,18,22,.86);border:1px solid rgba(244,239,230,.16);border-radius:12px;
   padding:14px 16px;font-size:12.5px;max-height:calc(100vh - 32px);overflow:auto}
@@ -212,6 +222,7 @@ canvas#gl{touch-action:none}
 </div>
 <div id="marks"></div>
 <div id="bar"><div id="barfill"></div></div>
+<div id="perfectBar"><span id="perfectTxt">完美落地 · 进度条进金色区按空格</span><div id="perfectTrack"><div id="perfectFill"></div><div id="perfectZone"></div></div></div>
 <div class="overlay" id="toast"></div>
 <div class="overlay" id="stall">失速 STALL</div>
 <div id="thermTint"></div>
@@ -546,7 +557,12 @@ function slopeH(x,z){
     if(u < 0) continue;
     /* 额外下降量：lip→toe 线性长到 extra·face，toe 之后停在这个常数上（坡度回到主坡、高度不再继续掉）
        ⇒ 折线剖面：toe 以下整片山坡比原来低 extra·face 米（一级阶地）。整片一起降 = 只看 z，
-         这样 24 米网格能逐字画出来（上面那条 ⚠⚠）。 */
+         这样 24 米网格能逐字画出来（上面那条 ⚠⚠）。
+       ⚠ 2026-12-12 试过在 lip 前加一段上翘台把起跳扭成向上，当天被设计方否掉
+         （「没有出坡的时候，就腾空了」）：台身是 34° 陡坡，人爬它 1.3 秒升 16 米、板速还被吃 6~8 米/秒，
+         爬完立刻被抛起来，整段只有一秒多、又没有看得见的崖边 ⇒ 读起来像还没到坡尾人已经飞了。
+         抛物线改由 skiStep 断崖分支在 lip 那一拍「把速度转向上」给（CLIFF_TAN），
+         地形这边保持原样：lip 之前是主坡、lip 之后断下去，起跳之前没有任何抬升或折角。 */
     y -= c.extra * Math.min(u, c.face);
   }
   const over = Math.max(0, Math.abs(d) - SLOPE.halfw);
@@ -975,7 +991,7 @@ const st = {
      除非是高低落地的地形」）：这一跳是**谁**把人抬离雪面的 —— 1 = 自己蹬的（按空格）、
      2 = 地形抛的（跨台缘）。两者共用同一条重力与落地扣速，但「离雪面多高」的算法不同，
      为什么要分成两条、分成以后各是多少，写在 skiStep 空中分支那段注释里。 */
-  , skiAir:0, skiVy:0, skiJumps:0, skiY0:0, skiT:0, skiAirD:0, skiPeak:0, skiHop:0
+  , skiAir:0, skiVy:0, skiJumps:0, skiY0:0, skiT:0, skiAirD:0, skiPeak:0, skiHop:0, skiLandTry:0
   , airBest:0, airFar:0, skiKick:null
   /* skiCliff（2026-12-11 加）：探测那一拍记下「刚跨过哪一处断崖的 lip」，真正离开雪面在落地判定那一支做。
      存的是 SLOPE.cliff 里那个对象的引用；换关会重建 SLOPE，而出生态这一行把它清成 null ⇒ 读不到上一关的带子。 */
@@ -1024,7 +1040,7 @@ function applyLevel(lv){
   st.fastHits = 0; st.liftBase = null; st.liftMax = 0; st.morphFlash = 0;
   st.skiV = 0; st.skiDist = 0; st.skiDrop0 = null; st.skiDone = 0; st.spray = [];
   st.skiAir = 0; st.skiVy = 0; st.skiJumps = 0;
-  st.skiY0 = 0; st.skiT = 0; st.skiAirD = 0; st.skiPeak = 0; st.airBest = 0; st.airFar = 0; st.skiKick = null; st.skiCliff = null; st.skiHop = 0;
+  st.skiY0 = 0; st.skiT = 0; st.skiAirD = 0; st.skiPeak = 0; st.airBest = 0; st.airFar = 0; st.skiKick = null; st.skiCliff = null; st.skiHop = 0; st.skiLandTry = 0;
 }
 /* 测量确定性（ADR 0011 复盘项）：出生态抖动原来是 Math.random()，而世界几何走 prand(seed) 固定值
    => 同一条赛道、同一份物理，在不同页面加载下能读出 4-8.5 口的差别（work/tuck-speed-sweep.json）。
@@ -1544,7 +1560,12 @@ const SKI={ GATES:10, RING:16, NARROW:{3:10,6:10,9:10}, NARROW_OFF:34, SPACING:1
   /* BOULD 是死配置：全文件只有这一行、没有任何地方读它。雪道上真实的石头数 = PER_GAP × GATES
      （HUD 与开场文案都按这个算，见 :3290 的 set('kBould',…)）。调石头数量要改 PER_GAP，不是这里。 */
   PER_GAP:4, BOULD:9,
-  CLOCK:14, CLOCK_MAX:22, BONUS:4.5, UNLOCK:10,
+  /* 倒计时（2026-12-12 从 4.5 抬到 5.2）：原来开局 14 秒 + 每道门 4.5 秒、十道全补满也只有 59 秒，
+     而全程干净跑完就要约 60 秒 ⇒ 预算正好卡在及格线上，一点余量都没有；断崖每过一处还要亏
+     转向损速 + 落地扣速约 8~10 米/秒，实测（work/ski-ramp-fake.mjs，不钉倒计时）自动追门在
+     54.5 秒超时、只吃到 9/10 道门。抬到 5.2 后预算 66 秒，留出约 6 秒余量。只改这一个数，
+     赛道几何、门距、门槛都不动。 */
+  CLOCK:14, CLOCK_MAX:22, BONUS:5.2, UNLOCK:10,
   FAST_MIN:25, FAST_X:1.6, SLOW_MAX:14, SLOW_X:1.8, NARROW_BASE:90,
   /* 跳跃（2026-12-09 加）：空格 = 起跳。JUMP_V 是起跳那一拍的垂直初速（米/秒），
      JUMP_LOSS 是落地时按落地垂直速度扣掉的板速比例上限 —— 跳得越高落得越重、扣得越多，
@@ -1568,6 +1589,11 @@ const SKI={ GATES:10, RING:16, NARROW:{3:10,6:10,9:10}, NARROW_OFF:34, SPACING:1
      ⚠ 2026-12-11 分成两条以后这个分母**只对着台缘跳**：按空格那一跳落地 |vy| 就是 JUMP_V 5.0，
      impact 0.10 ⇒ 只扣 1.0%（小跳几乎不扣速，这是有意的 —— 它不是玩法，只是一下小跳）。 */
   LAND_V:48,
+  /* 完美落地（2026-12-12 加，设计方提「类似劲舞团的卡点，下降中出现进度条，落地时进度条满按空格=完美落地，速度加最大；否则加速效果降低」）。
+     只对着地形抛的大跳（skiHop=2）：下降段（离雪往 0 掉）出进度条，进度 = (峰值离雪 − 当前离雪)/峰值离雪。
+     进度 ≥ PERFECT_AT（条进金色区）时按空格 = 锁定完美；落地时完美 ⇒ 不扣速、反而加 PERFECT_BOOST，没按/按早 ⇒ 照常扣速。
+     小跳（skiHop=1，峰值 1.3 米、落地几乎不扣速）不参与。PERFECT_AT 与进度条金色区宽度同一数（见 #perfectZone）。 */
+  PERFECT_AT:0.70, PERFECT_BOOST:0.10,
   /* 跳台（2026-12-11，设计方提「较大的滞空飞跃」）。每座只写两样：z = 台缘所在的 z，
      dx = 离雪道中线多少米（正负 = 左右）。放在**赛道线外**：不压跳台照样能穿门，
      所以跳台是一条可选的绕路、不是障碍 —— 「不跳台 10/10」这条基线要保住。
@@ -1678,6 +1704,19 @@ const SKI={ GATES:10, RING:16, NARROW:{3:10,6:10,9:10}, NARROW_OFF:34, SPACING:1
                             沟壁，人物陷进雪面 15 米，见 slopeH 里那条 ⚠⚠ */
   CLIFF_LAT:0.33,        /* 抛人触发窗口：1 − |d|/W ≥ LAT ⇒ 离中线 40 米以内才算「骑在这道断口上」。
                             地形 everywhere 都降，但只有贴着中线滑过去的人才被抛起来（离得远的自己骑下陡面）。 */
+  /* 断崖抛起角的正切（2026-12-12 加，设计方选「拆翘台、崖缘转速度」）。跨过 lip 那一拍
+     把速度方向转向上这个角：水平速度 ×1/hypot(1,t)、竖直速度 = 新板速 × t，总速守恒。
+     0.05 ≈ 3°：24 米/秒时竖直分量约 +1.2 米/秒、离 lip 峰值约 0.07 米 —— 往上送一点点，
+     弧线的大头本来就是断口那 39.6 米落差给的自由落体抛物线。
+     ⚠ 角度为什么这么小（2026-12-12 实测，work/ski-cliff-angle-verify：六档角度 × 同一套
+     追门走线各整局跑一遍）：飞距由板速定（24 米/秒飞 82~128 米、32 米/秒飞 133~195 米），
+     崖后 88~108 米的门都在飞越区里、抛得越高越保不住；每丢一道门少补 5.2 秒 ——
+     22°/11°/8° 三档整局都跑不完倒计时（4~6/10 道门），6° 压线（最低表 0.7 秒），
+     3° 与 0° 舒服跑完（8/10 道门、最低表 5.5 秒）。设计方原拍 8° 的前提「8° 能落在
+     崖后门前」实测不成立；要回大角度，先接受倒计时跑不完这件事。
+     调大 = 抛得更高更陡、水平速度损得更多、门丢得更多；调小 = 更接近「顺着坡掉」的读法。
+     ⚠ 这一条与 CLIFF_EXTRA 是两回事：EXTRA 管雪面掉多快，TAN 管人离开雪面时方向朝上多少。 */
+  CLIFF_TAN:0.05,
   /* 飞跃给分（落地那一刻结算，形状和穿门给分同一套）。峰值离地不到 AIR_MIN 米不给分 ——
      2026-12-11 空中分成两条以后，这一条正好把两种跳分开：按空格的小跳峰值只有 1.3 米（够不到门槛、
      不给分），跳台的台缘跳有 23~55 米（给分）。也就是说**飞跃分只买地形抛的那一种**，
@@ -2232,7 +2271,15 @@ function skiStep(dt,t){
          ⚠ 分母是 LAND_V 不是 JUMP_V：改成绝对高度弹道以后落地 |vy| 实测有 31~44，
          再除以 JUMP_V 7.5 就变成每一跳都顶到 10% 上限、扣速成了常数（理由见常量块）。 */
       const impact = Math.min(1, Math.abs(st.skiVy)/SKI.LAND_V);
-      st.skiV = Math.max(SKI.VMIN, st.skiV*(1 - SKI.JUMP_LOSS*impact));
+      /* 完美落地（2026-12-12 加）：大跳下降段进度条进金色区时按了空格（skiLandTry=1）⇒
+         落地不扣速、反而加一段 PERFECT_BOOST；没按或按早了 ⇒ 照常按落地垂直速度扣速。
+         ⚠ 只对地形抛的大跳（skiHop=2）生效；小跳（skiHop=1）落地几乎不扣速、也不该有完美判定。 */
+      const perfect = (st.skiHop===2 && st.skiLandTry===1);
+      if(perfect){
+        st.skiV = Math.min(SKI.VMAX, st.skiV*(1 + SKI.PERFECT_BOOST));
+      } else {
+        st.skiV = Math.max(SKI.VMIN, st.skiV*(1 - SKI.JUMP_LOSS*impact));
+      }
       /* 飞跃给分：峰值离地够高才给。AIR_MIN 3 米现在正好把两种跳分开 ——
          自己蹬的那一种峰值只有 JUMP_V²/2g = 1.3 米（够不到门槛、不给分），
          地形抛的那一种有 23~55 米。不给倒计时奖励、也不加连击 —— 理由见常量块那段。 */
@@ -2246,10 +2293,13 @@ function skiStep(dt,t){
       /* 没给分的落地分成两种说法（2026-12-11）：小跳只滞空 1 秒、不给分，写「落地」玩家会以为
          自己漏拿了分；写「小跳落地」才对得上开场页那句「按空格换不到大滞空」。
          台缘跳只要峰值够到 AIR_MIN 就一定给分，所以走到 else 那一支的 skiHop 只会是 1。 */
-      toast((airPts? '飞跃 +'+airPts : (st.skiHop===1? '小跳落地' : '落地'))+' · 滞空 '
-            +st.skiT.toFixed(1)+' 秒 · 板速 -'+Math.round(SKI.JUMP_LOSS*impact*100)+'%');
+      /* 落地提示：完美落地单独一句（板速反加），其余照旧分小跳/飞跃/落地三种说法（2026-12-11）。 */
+      toast(perfect
+        ? '完美落地 · 板速 +'+Math.round(SKI.PERFECT_BOOST*100)+'%'+(airPts? ' · 飞跃 +'+airPts : '')
+        : (airPts? '飞跃 +'+airPts : (st.skiHop===1? '小跳落地' : '落地'))+' · 滞空 '
+          +st.skiT.toFixed(1)+' 秒 · 板速 -'+Math.round(SKI.JUMP_LOSS*impact*100)+'%');
       st.skiAir = 0; st.skiVy = 0; st.brush = 0; st.skiHop = 0;
-      st.skiT = 0; st.skiAirD = 0; st.skiPeak = 0;
+      st.skiT = 0; st.skiAirD = 0; st.skiPeak = 0; st.skiLandTry = 0;
       skiSpray(dt, 1, 0, 1);
     }
   } else if(st.skiKick){
@@ -2279,37 +2329,29 @@ function skiStep(dt,t){
     st.skiV /= Math.hypot(1, k.tan);
     st.skiVy = st.skiV * k.tan;
     st.skiY0 = terrainH(st.pos[0],st.pos[2]) + SKI.RIDER_H + 0.01;
-    st.skiAir = 0.01; st.skiJumps++; st.skiHop = 2;
+    st.skiAir = 0.01; st.skiJumps++; st.skiHop = 2; st.skiLandTry = 0;
     /* 把抛起角印出来（2026-12-11）：设计方提「踩到弹簧有向上突然跳的感觉」，而弹簧感一半来自
        「看不见一样东西可以被踩」⇒ 至少让屏幕上说出这是多大一个角，别让它读成凭空弹一下。 */
     toast('飞跃 · 台缘抛起 '+Math.round(Math.atan(k.tan)*180/Math.PI)
           +'° · 板速 '+st.skiV.toFixed(0)+' m/s');
   } else if(st.skiCliff){
-    /* 断崖抛人（2026-12-11）：初速 = 板速 × 沿航向的地形高度变化率 —— 也就是「你本来就在顺着坡往下走」
-       那个速度，**往下**的负数（24 米/秒时约 −10.1）。
-       ⚠ 与上面台缘那条**不是**同一套：台缘给 v·KICK_TAN（向上），断崖给贴坡速度（向下）。
-         断崖的滞空全部来自「断崖面比主坡陡 CLIFF_EXTRA ⇒ 雪面掉得比你快」，人于是离开雪面。
-         所以**没有起跳角旋钮**，CLIFF_EXTRA 才是这一轮唯一的难度旋钮（算式与实测见常量块）。
+    /* 断崖抛人（2026-12-12 第三版）：在跨过 lip 这一拍把速度方向**转**向上 CLIFF_TAN（≈3°）——
+       水平速度换一部分到竖直，hypot 守恒、不凭空注入能量（与台缘那条同一套写法，顺序不能反：
+       先定板速再算竖直分量，反过来会用旧板速、又多注入一份）。
+       ⚠ 为什么不再从地形坡度采初速：主坡 GRADE=−0.40 采出来是往下的（24 米/秒约 −10），
+         人顺着坡往下掉、读不出「抛物线」；上一版为此在 lip 前加了一段上翘台，当天被设计方否掉
+         （台身 34° 陡坡爬 1.3 秒升 16 米、板速被吃 6~8 米/秒，爬完立刻被抛，又没有看得见的崖边
+         ⇒「没有出坡的时候，就腾空了」）。地形保持原样，抛物线完全由这一拍的转向给：
+         往上抛→到顶→顺着落差带落，绝对轨迹是抛物线。
        ⚠ skiHop=2（地形抛的）：与台缘跳共用同一条空中分支（离雪面高度按**绝对**高度算），
-         雪面往下掉的那一份记进滞空 ⇒ 这才是「高低落地的地形」该有的读法。
-       ⚠ 用**航向投影**，不要简化成 gz：人是朝自己的 yaw 走的，斜着滑时两者不等，用 gz 会高估或低估。
-       ⚠⚠ 但投影用的那对梯度**不能直接用上面现成的 gx/gz**（2026-12-11 实测后改）。
-         那一对是 ±6 米的差分、采在位移**之前**的位置上 —— 而「跨过分界线」正是发生在这一拍，
-         所以差分窗口必然横跨 lip、约一半落在断崖面上 ⇒ 人还没离开雪面就已经带着断崖面那份下坠速度起跳。
-         实测（work/ski-cliff-trace.mjs，34 米/秒 + 第二处断崖）：起跳那一拍 skiVy = −24.07（= 34×−0.708），
-         紧跟着一拍的陡面下降率是 −34.25（= 34×−1.007）⇒ 初始闭合速度只有 **10.2 米/秒**、不是 E·v = 18.7；
-         峰值 9.59 米而按 E·v 该有 17.7 米 —— 差的不缓急，是**整整一半**。
-         物理上也该采在后面：人是顺着 lip 之前那段坡滑下来的，离开雪面那一瞬速度方向就是**那段坡**的切向，
-         与前面会不会断无关。所以把采样点挪到 zPrev − 2e（离 lip 至少 12 米 ⇒ 差分窗口整段都在 lip 之前），
-         只在起跳这一拍多问四次地形。 */
+         落差带那一份照旧记进滞空 ⇒ 「高低落地的地形」这个读法保留。 */
     const c = st.skiCliff; st.skiCliff = null;
-    const zs = zPrev - 2*e;
-    const gx2 = (terrainH(st.pos[0]+e,zs) - terrainH(st.pos[0]-e,zs))/(2*e);
-    const gz2 = (terrainH(st.pos[0],zs+e) - terrainH(st.pos[0],zs-e))/(2*e);
-    st.skiVy = st.skiV * (gx2*sy + gz2*cz);
+    st.skiV /= Math.hypot(1, SKI.CLIFF_TAN);
+    st.skiVy = st.skiV * SKI.CLIFF_TAN;
     st.skiY0 = terrainH(st.pos[0],st.pos[2]) + SKI.RIDER_H + 0.01;
-    st.skiAir = 0.01; st.skiJumps++; st.skiHop = 2;
-    toast('飞跃 · 断崖落差 · 板速 '+st.skiV.toFixed(0)+' m/s');
+    st.skiAir = 0.01; st.skiJumps++; st.skiHop = 2; st.skiLandTry = 0;
+    toast('飞跃 · 断崖抛起 '+Math.round(Math.atan(SKI.CLIFF_TAN)*180/Math.PI)
+          +'° · 板速 '+st.skiV.toFixed(0)+' m/s');
   }
   /* 雪面高度采在位移**之后**（与改动前逐字同一个位置）：采在之前会让 pos[1] 晚一拍贴着雪面，
      贴地口径就不再与改动前逐字相同了。空中这一行现在等于把 skiY0 摆回绝对高度。 */
@@ -2362,7 +2404,19 @@ function skiStep(dt,t){
    见 :1961 附近那段），所以把空格让给跳跃是净增量，不抢走任何东西。 */
 function skiJump(){
   if(!skiLike() || !st.alive){ return; }
-  if(st.skiAir>0 || st.skiVy>0){ toast('空中 · 不能再跳'); return; }
+  /* 空中 · 空格 = 完美落地判定（2026-12-12 加，设计方提「类似劲舞团的卡点」）。
+     只对着地形抛的大跳（skiHop=2）：下降段（离雪开始往 0 掉、进度条出来了）按空格，
+     进度进金色区（≥PERFECT_AT）= 锁定完美（落地不扣速反加速），没进 = 这次算 miss（照常扣速）。
+     自己蹬的小跳（skiHop=1）峰值才 1.3 米、落地几乎不扣速，不值得卡点 —— 仍按「不能再跳」。 */
+  if(st.skiAir>0 || st.skiVy>0){
+    if(st.skiHop!==2){ toast('空中 · 不能再跳'); return; }
+    if(st.skiLandTry!==0) return;                       /* 这一趟已经按过了，不再改判 */
+    if(st.skiAir >= st.skiPeak){ toast('还没开始下降 · 等进度条出来'); return; }
+    const prog = st.skiPeak>0? (st.skiPeak - st.skiAir)/st.skiPeak : 0;
+    if(prog >= SKI.PERFECT_AT){ st.skiLandTry = 1; toast('完美落地 · 已锁定 · 落地不掉速反加速'); }
+    else { st.skiLandTry = 2; toast('太早了 · 这次落地照旧扣速'); }
+    return;
+  }
   /* skiHop=1（自己蹬的）⇒ 空中按**相对雪面**积分，峰值就是 JUMP_V²/2g，与坡多陡无关。
      这是设计方 2026-12-11 那条「人为主动的跳跃高度距离应该很小，除非是高低落地的地形」的落地：
      大滞空只留给地形（跳台的台缘，skiHop=2），按空格换不到。理由与实测见 skiStep 空中分支。
@@ -4239,6 +4293,24 @@ function frame(now){
       document.getElementById('landCue').style.opacity=0;
     }
   }
+  /* 完美落地进度条（2026-12-12 加）：每帧刷新（卡点机制，10Hz 的 HUD 那档太卡）。
+     只在地形抛的大跳（skiHop=2）下降段亮：进度 = (峰值离雪 − 当前离雪)/峰值离雪，峰值时 0、落地时 1。
+     进度 ≥ PERFECT_AT 进金色区 ⇒ 按空格锁定完美（skiLandTry=1）；锁定后换个说法，不用重复按。 */
+  {
+    const pbar=document.getElementById('perfectBar');
+    if(pbar){
+      if(skiLike() && st.skiHop===2 && st.skiAir>0 && st.skiPeak>0 && st.skiAir < st.skiPeak){
+        pbar.style.display='flex';
+        const prog=Math.min(1, Math.max(0, (st.skiPeak - st.skiAir)/st.skiPeak));
+        document.getElementById('perfectFill').style.width=(prog*100).toFixed(1)+'%';
+        document.getElementById('perfectZone').style.width=((1-SKI.PERFECT_AT)*100).toFixed(1)+'%';
+        document.getElementById('perfectTxt').textContent =
+          st.skiLandTry===1? '完美落地 · 已锁定' : (st.skiLandTry===2? '太早了 · 这次扣速' : '完美落地 · 进度条进金色区按空格');
+      } else {
+        pbar.style.display='none';
+      }
+    }
+  }
   paintMarkers();
   requestAnimationFrame(frame);
 }
@@ -4286,7 +4358,7 @@ function introCopy(){ const tube=!!st.tube, dive=st.tubeShape==='dive', shaft=st
   if(ski){
     document.getElementById('introTitle').textContent='雪坡赛道 · 单板下滑';
     document.getElementById('introSub').textContent='从山顶往下滑 · 穿 '+SKI.GATES+' 道旗门 · 开局 '+SKI.CLOCK+
-      ' 秒、穿一道续 '+SKI.BONUS+' 秒 · 坡给速度、蹲低更冲、后刃刹车 · 空格只是小跳、切跳台的台缘才飞得高还有分 · 撞石头只掉速不会死 · 一局约 60–90 秒';
+      ' 秒、穿一道续 '+SKI.BONUS+' 秒 · 坡给速度、蹲低更冲、后刃刹车 · 空格只是小跳、切跳台的台缘才飞得高还有分 · 大跳下落进度条进金色区按空格 = 完美落地（不掉速反加速）· 撞石头只掉速不会死 · 一局约 60–90 秒';
     set('kGates',SKI.GATES); set('kPad',SKI.FINISH_PAD);
     /* 松手滑行的速度带（2026-12-11 改成实测扫描）：原来这里只按 GRADE*(1±PITCH) 算，
        那只是**变坡**那一层的范围（21 ~ 29）。雪面起伏那一层现在和它一样重（给沿坡加速度的
